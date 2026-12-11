@@ -28,5 +28,12 @@ services:
         value: openai
       - key: OPENAI_API_KEY
         sync: false
+      # Groq: set OPENAI_BASE_URL=https://api.groq.com/openai/v1 and OPENAI_MODEL=openai/gpt-oss-20b
+      - key: OPENAI_BASE_URL
+        sync: false
+      - key: OPENAI_MODEL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
       - key: DATABASE_URL
         sync: false

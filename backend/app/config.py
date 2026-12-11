@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     def chat_completions_model(self) -> str:
         if self.ai_provider.lower() == "ollama":
             return self.ollama_model
+        if (
+            "groq.com" in self.openai_base_url
+            and self.openai_model in ("gpt-4o-mini", "llama-3.3-70b-versatile")
+        ):
+            return "openai/gpt-oss-20b"
         return self.openai_model
 
     @property
