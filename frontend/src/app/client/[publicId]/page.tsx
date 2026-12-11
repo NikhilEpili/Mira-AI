@@ -63,14 +63,16 @@ export default function ClientChatPage() {
   const profileHref = publicId ? clientPath(publicId, "onboarding") : "/onboarding";
 
   return (
-    <div className="flex min-h-[calc(100vh-56px)] flex-1 flex-col md:min-h-screen">
-      <header className="shrink-0 border-b border-white/5 px-4 py-3 md:px-6">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+      <header className="safe-px shrink-0 border-b border-white/5 py-2.5 md:py-3">
         <p className="text-xs font-medium uppercase tracking-widest text-emerald-400/80">Live coaching</p>
-        <h1 className="text-lg font-semibold text-zinc-100">Ask Mira anything about training, food, or recovery</h1>
+        <h1 className="text-base font-semibold leading-snug text-zinc-100 sm:text-lg">
+          Ask Mira anything about training, food, or recovery
+        </h1>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-6 md:px-8">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="scroll-main safe-px space-y-4 py-4 md:py-6">
           {messages.length === 0 && !loading ? (
             <div className="mx-auto max-w-2xl pt-4 text-center">
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400/20 to-lime-500/10 ring-1 ring-emerald-500/20">
@@ -127,7 +129,7 @@ export default function ClientChatPage() {
 
         <form
           onSubmit={onSend}
-          className="shrink-0 border-t border-white/10 bg-[#050608]/90 p-4 backdrop-blur-md md:px-8"
+          className="safe-px safe-pb shrink-0 border-t border-white/10 bg-[#050608]/90 py-3 backdrop-blur-md"
         >
           {error ? (
             <p className="mb-2 max-w-3xl text-sm text-rose-400">
@@ -148,7 +150,7 @@ export default function ClientChatPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Message Mira…"
-              className="flex-1 rounded-2xl border border-white/10 bg-black/50 px-4 py-3 text-sm outline-none ring-emerald-500/40 placeholder:text-zinc-600 focus:ring-2"
+              className="field-input flex-1 rounded-2xl border border-white/10 bg-black/50 px-4 py-3 text-sm outline-none ring-emerald-500/40 placeholder:text-zinc-600 focus:ring-2"
             />
             <button
               type="submit"

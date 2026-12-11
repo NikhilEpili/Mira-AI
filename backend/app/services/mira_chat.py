@@ -8,19 +8,22 @@ from sqlalchemy.orm import selectinload
 from app.models.fitness import FitnessProfile, WorkoutPlan
 from app.models.user import User
 from app.services.ai_coach import generate_coach_reply
-from app.services.meal_suggestions import meal_suggestions_for_profile
+from app.services.nutrition_plan import nutrition_plan_for_profile
 from app.services.trainer_notify import (
     REQUEST_EQUIPMENT,
     REQUEST_MISSED,
+    REQUEST_NUTRITION_CHANGE,
     REQUEST_PERMANENT,
     REQUEST_SCHEDULE,
     REQUEST_TEMPORARY,
+    REQUEST_WORKOUT_CHANGE,
     notify_trainer,
 )
 from app.services.workout_helpers import (
     HOME_BODYWEIGHT_ALTERNATIVES,
     SHORT_SESSION_ALTERNATIVES,
     format_exercises,
+    format_plan_context_for_coach,
     get_active_plan,
     next_pending_session,
     skip_session,
@@ -30,6 +33,8 @@ INTENT_MISSED = "missed_workout"
 INTENT_GYM_UNAVAILABLE = "gym_unavailable"
 INTENT_SHORT_TIME = "short_time"
 INTENT_PERMANENT_CHANGE = "permanent_change"
+INTENT_WORKOUT_CHANGE = "workout_change"
+INTENT_NUTRITION_CHANGE = "nutrition_change"
 INTENT_MEALS = "meals"
 INTENT_PAIN = "pain"
 INTENT_GENERAL = "general"
@@ -40,6 +45,58 @@ SKIP_NOTE = (
     "Recorded as skipped. Your trainer will propose any schedule change — "
     "we will not double your next workout automatically."
 )
+
+_CLIENT_COACH_RULES = (
+    "You have READ access to the client's trainer-assigned workout program in this context. "
+    "When it is present, answer questions about exercises, sets, reps, rest, and schedule from that data. "
+    "Never tell the client you cannot see their program or to contact the trainer only for routine details. "
+    "You may not publish or overwrite the plan; permanent edits go to the trainer via modification requests."
+)
+
+
+def _wants_workout_modification(lower: str) -> bool:
+    phrases = (
+        "modify my workout",
+        "change my workout",
+        "modify something in my workout",
+        "change the workout",
+        "swap exercise",
+        "replace exercise",
+        "different exercise",
+        "change my program",
+        "change my plan",
+        "change my routine",
+        "workout modification",
+        "update my program",
+        "update my plan",
+        "don't want to do",
+        "dont want to do",
+    )
+    if any(p in lower for p in phrases):
+        return True
+    return "modify" in lower and any(
+        w in lower for w in ("workout", "exercise", "program", "plan", "routine", "session")
+    )
+
+
+def _wants_nutrition_modification(lower: str) -> bool:
+    phrases = (
+        "modify my diet",
+        "change my diet",
+        "modify my nutrition",
+        "change my nutrition",
+        "modify my meal",
+        "change my meal",
+        "different meals",
+        "nutrition modification",
+        "update my diet",
+        "can't eat",
+        "cant eat",
+        "allergic to",
+    )
+    if any(p in lower for p in phrases):
+        return True
+    return "modify" in lower and any(w in lower for w in ("diet", "nutrition", "meal", "food"))
 
 
 def classify_intent(message: str) -> str:
@@ -52,14 +109,20 @@ def classify_intent(message: str) -> str:
         return INTENT_GYM_UNAVAILABLE
     if any(p in lower for p in ("only have", "short on time", "25 minute", "20 minute", "30 minute", "no time")):
         return INTENT_SHORT_TIME
-    if any(p in lower for p in ("permanent change", "change my program", "change the plan forever", "new program")):
+    if any(p in lower for p in ("permanent change", "change the plan forever", "new program")):
         return INTENT_PERMANENT_CHANGE
+    if _wants_workout_modification(lower):
+        return INTENT_WORKOUT_CHANGE
+    if _wants_nutrition_modification(lower):
+        return INTENT_NUTRITION_CHANGE
     if any(w in lower for w in ("meal", "meals", "eat", "nutrition", "diet", "food", "recipe")):
         return INTENT_MEALS
     return INTENT_GENERAL
 
 
 def _equipment_mismatches(profile: FitnessProfile, plan: WorkoutPlan | None) -> list[str]:
+    if (profile.training_environment or "gym").lower() == "gym":
+        return []
     if plan is None:
         return []
     available = {e.lower() for e in (profile.equipment_available or [])}
@@ -75,23 +138,36 @@ def _equipment_mismatches(profile: FitnessProfile, plan: WorkoutPlan | None) -> 
     return sorted(set(flagged))
 
 
+async def _load_published_plan(db: AsyncSession, user_id: int) -> WorkoutPlan | None:
+    result = await db.execute(
+        select(WorkoutPlan)
+        .where(
+            WorkoutPlan.user_id == user_id,
+            WorkoutPlan.is_active.is_(True),
+            WorkoutPlan.is_published.is_(True),
+        )
+        .options(selectinload(WorkoutPlan.sessions))
+    )
+    return result.scalar_one_or_none()
+
+
 async def _action_context(
     db: AsyncSession,
     user: User,
     profile: FitnessProfile | None,
     intent: str,
     message: str,
+    plan: WorkoutPlan | None,
 ) -> tuple[str, dict[str, Any]]:
-    extra_system = (
-        "CLIENT ROLE: Mira does not author or publish workout plans. "
-        "The trainer assigns programs. Answer questions about the assigned plan, "
-        "suggest temporary options within trainer rules, and route permanent changes to the trainer. "
-        "Never double the next workout after a miss. Never reschedule without trainer approval."
-    )
+    extra_system = _CLIENT_COACH_RULES
     action_notes: dict[str, Any] = {"intent": intent}
 
-    plan = await get_active_plan(db, user.id, published_only=True)
     session = next_pending_session(plan)
+    program_block = format_plan_context_for_coach(plan)
+    if program_block:
+        extra_system += f"\n\nTRAINER-ASSIGNED PROGRAM:\n{program_block}"
+    else:
+        extra_system += "\n\nNo published trainer program yet — coach around profile goals; trainer will assign workouts."
 
     if intent == INTENT_MISSED and session:
         reason = message.strip()[:500]
@@ -138,7 +214,7 @@ async def _action_context(
             user,
             request_type=REQUEST_TEMPORARY,
             description=f"Short on time — client asked: {message.strip()[:500]}",
-            session_id=session.id,
+            session_id=session.id if session else None,
             proposed_changes={"suggested_short_session": short},
         )
         extra_system += (
@@ -159,10 +235,46 @@ async def _action_context(
             extra_system += f"\nACTION: Created trainer approval request #{mod.id} for permanent program change."
             action_notes["modification_request_id"] = mod.id
 
+    elif intent == INTENT_WORKOUT_CHANGE:
+        mod = await notify_trainer(
+            db,
+            user,
+            request_type=REQUEST_WORKOUT_CHANGE,
+            description=message.strip()[:2000],
+            session_id=session.id if session else None,
+            proposed_changes={"source": "mira_chat", "category": "workout"},
+        )
+        if mod:
+            extra_system += (
+                f"\nACTION: Notified trainer of workout change request #{mod.id}. "
+                "Acknowledge the request; explain their trainer will review in Modification requests. "
+                "You may suggest temporary options only if safe and within profile limits."
+            )
+            action_notes["modification_request_id"] = mod.id
+
+    elif intent == INTENT_NUTRITION_CHANGE:
+        mod = await notify_trainer(
+            db,
+            user,
+            request_type=REQUEST_NUTRITION_CHANGE,
+            description=message.strip()[:2000],
+            session_id=None,
+            proposed_changes={"source": "mira_chat", "category": "nutrition", "diet_type": profile.diet_type if profile else None},
+        )
+        if mod:
+            extra_system += (
+                f"\nACTION: Notified trainer of nutrition/diet change request #{mod.id}. "
+                "Acknowledge; trainer will review in Modification requests."
+            )
+            action_notes["modification_request_id"] = mod.id
+
     elif intent == INTENT_MEALS and profile:
-        meals = meal_suggestions_for_profile(profile)
+        nutrition = nutrition_plan_for_profile(profile)
+        today = nutrition.days[0] if nutrition.days else None
+        meal_lines = [f"{m.name}: {m.foods}" for m in (today.meals if today else [])[:3]]
         extra_system += (
-            f"\nMeal ideas ({meals.diet_type}): " + "; ".join(meals.suggestions) + f" ({meals.disclaimer})"
+            f"\nTraining nutrition ({nutrition.diet_type}): {nutrition.goal_summary} "
+            f"Sample today — " + "; ".join(meal_lines) + f" ({nutrition.disclaimer})"
         )
 
     elif intent == INTENT_PAIN:
@@ -188,12 +300,10 @@ async def _action_context(
 
     if plan and session and profile:
         extra_system += (
-            f"\nAssigned plan: {plan.title}. Next session: {session.day_label}"
+            f"\nNext pending session: {session.day_label}"
             f"{f' on {session.scheduled_on}' if session.scheduled_on else ''}. "
-            f"Environment: {profile.training_environment}. Equipment: {profile.equipment_available}."
+            f"Environment: {profile.training_environment}."
         )
-    elif profile and plan is None:
-        extra_system += "\nNo published plan yet — remind client their trainer will share the program."
 
     return extra_system, action_notes
 
@@ -206,24 +316,15 @@ async def process_client_chat(
     user_message: str,
 ) -> str:
     intent = classify_intent(user_message)
-    action_context, _ = await _action_context(db, user, profile, intent, user_message)
+    plan = await _load_published_plan(db, user.id)
+    action_context, _ = await _action_context(db, user, profile, intent, user_message, plan)
 
+    assigned_program = format_plan_context_for_coach(plan)
     workout_summary = ""
-    if profile:
-        plan_result = await db.execute(
-            select(WorkoutPlan)
-            .where(
-                WorkoutPlan.user_id == user.id,
-                WorkoutPlan.is_active.is_(True),
-                WorkoutPlan.is_published.is_(True),
-            )
-            .options(selectinload(WorkoutPlan.sessions))
-        )
-        plan = plan_result.scalar_one_or_none()
-        if plan:
-            completed = sum(1 for s in plan.sessions if s.status == "completed")
-            skipped = sum(1 for s in plan.sessions if s.status == "skipped")
-            workout_summary = f"Published plan progress: {completed} completed, {skipped} skipped."
+    if plan:
+        completed = sum(1 for s in plan.sessions if s.status == "completed")
+        skipped = sum(1 for s in plan.sessions if s.status == "skipped")
+        workout_summary = f"Progress: {completed} completed, {skipped} skipped sessions."
 
     return await generate_coach_reply(
         user,
@@ -232,5 +333,6 @@ async def process_client_chat(
         user_message,
         extra_system=action_context,
         workout_summary=workout_summary,
+        assigned_program=assigned_program,
         intent=intent,
     )

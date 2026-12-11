@@ -11,7 +11,8 @@ from app.models.fitness import WorkoutPlan, WorkoutSession
 from app.models.user import User
 from app.schemas.workout import CompleteSessionRequest, SkipSessionRequest, WorkoutPlanResponse
 from app.services.trainer_notify import REQUEST_MISSED, REQUEST_SCHEDULE, notify_trainer
-from app.services.workout_helpers import skip_session
+from app.services.workout_helpers import get_active_plan as fetch_active_plan
+from app.services.workout_helpers import record_workout_completion_progress, skip_session
 
 SKIP_ADJUSTMENT_NOTE = (
     "Session rescheduled logically — we are not doubling volume on your next workout."
@@ -25,16 +26,7 @@ async def get_active_plan(
     user: User = Depends(get_client_user),
     db: AsyncSession = Depends(get_db),
 ) -> WorkoutPlan | None:
-    result = await db.execute(
-        select(WorkoutPlan)
-        .where(
-            WorkoutPlan.user_id == user.id,
-            WorkoutPlan.is_active.is_(True),
-            WorkoutPlan.is_published.is_(True),
-        )
-        .options(selectinload(WorkoutPlan.sessions))
-    )
-    return result.scalar_one_or_none()
+    return await fetch_active_plan(db, user.id, published_only=True)
 
 
 @router.post("/regenerate", response_model=WorkoutPlanResponse)
@@ -65,6 +57,7 @@ async def complete_session(
     session.status = "completed"
     session.completed_at = datetime.now(UTC)
     session.notes = body.notes
+    await record_workout_completion_progress(db, user.id, session)
     await db.commit()
 
     plan_result = await db.execute(

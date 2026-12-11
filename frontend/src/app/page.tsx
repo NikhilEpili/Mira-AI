@@ -3,10 +3,10 @@ import { MiraLogo } from "@/components/MiraLogo";
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-[#030508] text-zinc-100">
+    <div className="min-h-dvh bg-[#030508] text-zinc-100">
       <div className="relative overflow-hidden">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.22),_transparent_50%)]" />
-        <header className="relative mx-auto flex max-w-5xl items-center justify-between px-4 py-6">
+        <header className="safe-px relative mx-auto flex max-w-5xl items-center justify-between py-6">
           <Link href="/" className="shrink-0">
             <MiraLogo height={38} priority />
           </Link>
@@ -14,7 +14,7 @@ export default function Home() {
             Sign in
           </Link>
         </header>
-        <main className="relative mx-auto max-w-5xl px-4 pb-24 pt-8 md:pt-14">
+        <main className="safe-px safe-pb relative mx-auto max-w-5xl pb-24 pt-8 md:pt-14">
           <p className="text-sm font-medium uppercase tracking-[0.25em] text-emerald-400/90">AI fitness coach</p>
           <h1 className="mt-4 max-w-3xl text-4xl font-semibold leading-[1.1] tracking-tight md:text-6xl">
             Talk to Mira. Train smarter every day.

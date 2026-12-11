@@ -77,6 +77,8 @@ async def seed_demo_users(db: AsyncSession) -> None:
             profile.primary_goal,
             profile.fitness_level,
             profile.weekly_workout_days,
+            training_environment=profile.training_environment,
+            equipment_available=profile.equipment_available,
         )
         if spec["email"] == "sarah@mira.demo":
             title = "MIRA Home Metabolic — 3 days/week"

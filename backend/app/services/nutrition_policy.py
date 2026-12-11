@@ -1,6 +1,6 @@
 """Nutrition guardrails for Mira — India-first meal ideas."""
 
-INDIAN_NUTRITION_POLICY = """Nutrition (India-first): suggest familiar Indian home-style meals (dal, rice, roti, sabzi, khichdi, idli, dosa, poha, paratha, regional curries). Never suggest beef or pork. For non-vegetarian clients use poultry, fish, or eggs only. Avoid Western-only, fusion, or exotic dishes unless the user explicitly asks. Respect vegetarian, vegan, eggetarian, and non-vegetarian preferences, allergies, and exclusions; meal ideas only — no unsupported medical claims."""
+INDIAN_NUTRITION_POLICY = """Nutrition (training-focused, India-first): structure advice around macros, meal timing around workouts, hydration, and micronutrients (iron, calcium, B12 for plant-based diets). Use familiar home-style Indian foods. For non-vegetarian clients prioritize poultry, fish, and eggs with vegetarian sides. Vegetarian and vegan clients stay plant-based. Do not mention prohibited meats by name. Respect allergies and exclusions; no medical claims."""
 
 _BANNED_MEAL_TERMS = ("beef", "pork", "bacon", "ham", "salami", "prosciutto", "steak", "burger")
 

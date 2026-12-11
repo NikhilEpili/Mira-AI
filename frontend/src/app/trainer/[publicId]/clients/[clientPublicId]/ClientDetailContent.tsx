@@ -13,6 +13,7 @@ export function ClientDetailContent() {
   const [assigning, setAssigning] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [trainerNotes, setTrainerNotes] = useState("");
+  const [editingPlanId, setEditingPlanId] = useState<number | null>(null);
   const [editingSessionId, setEditingSessionId] = useState<number | null>(null);
   const [editJson, setEditJson] = useState("");
 
@@ -76,6 +77,7 @@ export function ClientDetailContent() {
         body: { exercises },
       });
       setEditingSessionId(null);
+      setEditingPlanId(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Invalid exercise JSON");
@@ -83,6 +85,9 @@ export function ClientDetailContent() {
   }
 
   const draft = detail?.draft_plan;
+  const activePlan = detail?.active_plan;
+  const clientOutOfSync =
+    draft && activePlan ? exerciseFingerprint(draft) !== exerciseFingerprint(activePlan) : Boolean(draft && !activePlan);
 
   if (!detail) {
     return <p className="text-zinc-500">Loading client…</p>;
@@ -106,8 +111,12 @@ export function ClientDetailContent() {
               <p className="mt-2 text-amber-200/90">Limitations: {detail.profile.injuries_notes}</p>
             ) : null}
           </InfoCard>
-          <InfoCard title="Equipment & diet constraints">
-            <p>{detail.profile.equipment_available.join(", ") || "Not specified"}</p>
+          <InfoCard title="Training setup & diet">
+            <p>
+              {detail.profile.training_environment === "gym"
+                ? "Gym — full standard equipment assumed"
+                : detail.profile.equipment_available.join(", ") || "Home — bodyweight only"}
+            </p>
             {detail.profile.allergies ? <p className="mt-2">Allergies: {detail.profile.allergies}</p> : null}
             {detail.profile.food_exclusions ? <p className="mt-1">Excludes: {detail.profile.food_exclusions}</p> : null}
           </InfoCard>
@@ -138,19 +147,32 @@ export function ClientDetailContent() {
         </button>
       </section>
 
+      {draft && clientOutOfSync ? (
+        <p className="mt-6 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+          The client still sees the shared plan below until you push this draft. Edit exercises here, then use{" "}
+          <strong>{activePlan ? "Update client's plan" : "Share plan with client"}</strong>.
+        </p>
+      ) : null}
+
       {draft ? (
         <PlanBlock
-          title="Draft (not visible to client)"
+          title="Draft (edit here — not visible to client until shared)"
           plan={draft}
           publishing={publishing}
+          publishLabel={activePlan ? "Update client's plan" : "Share plan with client"}
           onPublish={() => void publishDraft(draft.id)}
+          editingPlanId={editingPlanId}
           editingSessionId={editingSessionId}
           editJson={editJson}
           onStartEdit={(session) => {
+            setEditingPlanId(draft.id);
             setEditingSessionId(session.id);
             setEditJson(JSON.stringify(session.exercises, null, 2));
           }}
-          onCancelEdit={() => setEditingSessionId(null)}
+          onCancelEdit={() => {
+            setEditingSessionId(null);
+            setEditingPlanId(null);
+          }}
           onSaveEdit={(sessionId) => void saveSessionEdits(draft.id, sessionId)}
           onEditJsonChange={setEditJson}
           editable
@@ -158,7 +180,27 @@ export function ClientDetailContent() {
       ) : null}
 
       {detail.active_plan ? (
-        <PlanBlock title="Shared with client" plan={detail.active_plan} publishing={false} editable={false} />
+        <PlanBlock
+          title="Shared with client (edits here update the client app immediately)"
+          plan={detail.active_plan}
+          publishing={false}
+          editingPlanId={editingPlanId}
+          editingSessionId={editingSessionId}
+          editJson={editJson}
+          onStartEdit={(session) => {
+            setEditingPlanId(detail.active_plan!.id);
+            setEditingSessionId(session.id);
+            setEditJson(JSON.stringify(session.exercises, null, 2));
+          }}
+          onCancelEdit={() => {
+            setEditingSessionId(null);
+            setEditingPlanId(null);
+          }}
+          onSaveEdit={(sessionId) => void saveSessionEdits(detail.active_plan!.id, sessionId)}
+          onEditJsonChange={setEditJson}
+          editable
+          sharedPlan
+        />
       ) : (
         <p className="mt-8 text-sm text-zinc-500">No plan shared with the client yet.</p>
       )}
@@ -166,10 +208,24 @@ export function ClientDetailContent() {
   );
 }
 
+function planDescriptionForTrainer(description: string): string {
+  const marker = "\n\nAssigned sessions:";
+  const idx = description.indexOf(marker);
+  return idx >= 0 ? description.slice(0, idx).trim() : description;
+}
+
+function exerciseFingerprint(plan: WorkoutPlan): string {
+  return [...plan.sessions]
+    .sort((a, b) => a.id - b.id)
+    .flatMap((s) => s.exercises.map((ex) => ex.name))
+    .join("|");
+}
+
 function PlanBlock({
   title,
   plan,
   publishing,
+  publishLabel = "Share plan with client",
   onPublish,
   editingSessionId,
   editJson,
@@ -178,11 +234,15 @@ function PlanBlock({
   onSaveEdit,
   onEditJsonChange,
   editable,
+  sharedPlan = false,
+  editingPlanId = null,
 }: {
   title: string;
   plan: WorkoutPlan;
   publishing?: boolean;
+  publishLabel?: string;
   onPublish?: () => void;
+  editingPlanId?: number | null;
   editingSessionId?: number | null;
   editJson?: string;
   onStartEdit?: (session: WorkoutSession) => void;
@@ -190,6 +250,7 @@ function PlanBlock({
   onSaveEdit?: (sessionId: number) => void;
   onEditJsonChange?: (v: string) => void;
   editable: boolean;
+  sharedPlan?: boolean;
 }) {
   const sessions = [...plan.sessions].sort((a, b) => {
     const da = a.scheduled_on ?? "";
@@ -208,12 +269,14 @@ function PlanBlock({
             onClick={onPublish}
             className="rounded-xl bg-lime-400 px-4 py-2 text-sm font-medium text-black disabled:opacity-50"
           >
-            {publishing ? "Sharing…" : "Share plan with client"}
+            {publishing ? "Updating…" : publishLabel}
           </button>
         ) : null}
       </div>
       <p className="mt-2 font-medium text-zinc-200">{plan.title}</p>
-      {plan.description ? <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-500">{plan.description}</p> : null}
+      {plan.description ? (
+        <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-500">{planDescriptionForTrainer(plan.description)}</p>
+      ) : null}
       <div className="mt-4 space-y-3">
         {sessions.map((s) => (
           <div key={s.id}>
@@ -232,7 +295,7 @@ function PlanBlock({
                   </li>
                 ))}
               </ul>
-              {editable && onStartEdit && editingSessionId !== s.id ? (
+              {editable && onStartEdit && editingSessionId !== s.id && (!sharedPlan || s.status === "pending") ? (
                 <button
                   type="button"
                   onClick={() => onStartEdit(s)}
@@ -242,7 +305,12 @@ function PlanBlock({
                 </button>
               ) : null}
             </div>
-            {editable && editingSessionId === s.id && onEditJsonChange && onSaveEdit && onCancelEdit ? (
+            {editable &&
+            editingPlanId === plan.id &&
+            editingSessionId === s.id &&
+            onEditJsonChange &&
+            onSaveEdit &&
+            onCancelEdit ? (
               <div className="mt-2">
                 <textarea
                   value={editJson}

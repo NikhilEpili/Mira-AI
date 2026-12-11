@@ -45,7 +45,7 @@ export default function TrainerRequestsPage() {
   return (
     <>
       <h1 className="text-3xl font-semibold">Modification requests</h1>
-      <p className="mt-2 text-zinc-400">Approve or reject permanent program changes from clients.</p>
+      <p className="mt-2 text-zinc-400">Workout, nutrition, and program change requests from clients (via Mira chat or the app).</p>
       {error ? <p className="mt-4 text-rose-400">{error}</p> : null}
       <div className="mt-8 space-y-4">
         {requests.map((r) => (

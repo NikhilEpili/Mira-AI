@@ -48,7 +48,7 @@ export function LegacyScopedRedirect({ role, section }: Props) {
   }, [router, role, section]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#030508] text-zinc-500">
+    <div className="flex min-h-dvh items-center justify-center bg-[#030508] text-zinc-500">
       Redirecting…
     </div>
   );

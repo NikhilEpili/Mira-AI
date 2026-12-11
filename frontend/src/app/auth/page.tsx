@@ -111,8 +111,8 @@ function AuthPageContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#030508] px-4 py-12 text-zinc-100 md:py-16">
-      <div className="mx-auto max-w-lg">
+    <div className="min-h-dvh overflow-x-hidden overflow-y-auto overscroll-y-contain bg-[#030508] text-zinc-100 [-webkit-overflow-scrolling:touch]">
+      <div className="safe-px safe-pb mx-auto max-w-lg px-4 py-8 md:py-12">
         <Link href="/" className="text-sm text-zinc-500 hover:text-zinc-300">
           ← Back to Mira AI
         </Link>
@@ -121,7 +121,7 @@ function AuthPageContent() {
           <MiraLogo height={44} priority />
         </div>
 
-        <h1 className="mt-4 text-3xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
         <p className="mt-2 text-sm text-zinc-400">{subtitle}</p>
 
         <div className="mt-6 grid grid-cols-2 gap-2 rounded-xl bg-white/[0.04] p-1 ring-1 ring-white/10">
@@ -170,7 +170,7 @@ function AuthPageContent() {
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder={role === "trainer" ? "Coach Morgan" : "Alex Rivera"}
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 outline-none ring-emerald-500/40 focus:ring-2"
+                  className="field-input mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 outline-none ring-emerald-500/40 focus:ring-2"
                 />
               </label>
               {role === "client" ? (
@@ -182,7 +182,7 @@ function AuthPageContent() {
                     value={trainerEmail}
                     onChange={(e) => setTrainerEmail(e.target.value)}
                     placeholder="coach@yourstudio.com"
-                    className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 outline-none ring-emerald-500/40 focus:ring-2"
+                    className="field-input mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 outline-none ring-emerald-500/40 focus:ring-2"
                   />
                   <span className="mt-1 block text-xs text-zinc-500">Must match an existing trainer account.</span>
                 </label>
@@ -196,7 +196,7 @@ function AuthPageContent() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 outline-none ring-emerald-500/40 focus:ring-2"
+              className="field-input mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 outline-none ring-emerald-500/40 focus:ring-2"
             />
           </label>
           <label className="block text-sm">
@@ -207,7 +207,7 @@ function AuthPageContent() {
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 outline-none ring-emerald-500/40 focus:ring-2"
+              className="field-input mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 outline-none ring-emerald-500/40 focus:ring-2"
             />
           </label>
           {error ? <p className="text-sm text-rose-400">{error}</p> : null}
@@ -265,7 +265,7 @@ export default function AuthPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#030508] text-zinc-500">
+        <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-[#030508] text-zinc-500">
           <MiraLogo height={40} />
           <span>Loading…</span>
         </div>

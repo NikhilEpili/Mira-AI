@@ -26,6 +26,12 @@ export default function ClientWorkoutsPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    const refresh = () => void load();
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [load]);
+
   async function completeSession(sessionId: number) {
     const token = getToken();
     if (!token) return;
@@ -65,9 +71,11 @@ export default function ClientWorkoutsPage() {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 md:p-8">
+    <div className="scroll-main safe-px safe-pb p-4 md:p-8">
       <h1 className="text-3xl font-semibold">Workouts</h1>
-      <p className="mt-2 text-zinc-400">Mark complete, skip with a reason, or chat with Mira for substitutions.</p>
+      <p className="mt-2 text-zinc-400">
+        Upcoming and skipped sessions live here. Completed workouts move to Progress.
+      </p>
       {error ? <p className="mt-4 text-rose-400">{error}</p> : null}
       {!plan ? (
         <p className="mt-8 text-zinc-500">
@@ -184,6 +192,14 @@ function SessionCard({
   );
 }
 
+function planSummaryOnly(description: string): string {
+  const mira = description.indexOf("\n\nMira review:");
+  const trimmed = mira >= 0 ? description.slice(0, mira).trim() : description;
+  const marker = "\n\nAssigned sessions:";
+  const idx = trimmed.indexOf(marker);
+  return idx >= 0 ? trimmed.slice(0, idx).trim() : trimmed;
+}
+
 function PlanSessions({
   plan,
   busyId,
@@ -203,31 +219,41 @@ function PlanSessions({
   onComplete: (id: number) => void;
   onSkip: (id: number) => void;
 }) {
-  const sessions = [...plan.sessions].sort((a, b) => {
-    const da = a.scheduled_on ?? "";
-    const db = b.scheduled_on ?? "";
-    return da.localeCompare(db) || a.id - b.id;
-  });
+  const sessions = [...plan.sessions]
+    .filter((session) => session.status === "pending" || session.status === "skipped")
+    .sort((a, b) => {
+      const da = a.scheduled_on ?? "";
+      const db = b.scheduled_on ?? "";
+      return da.localeCompare(db) || a.id - b.id;
+    });
 
   return (
     <div className="mt-8 space-y-6">
       <div className="rounded-2xl border border-lime-400/20 bg-lime-400/5 p-5">
         <h2 className="text-xl font-semibold text-lime-100">{plan.title}</h2>
-        {plan.description ? <p className="mt-2 text-sm text-zinc-400">{plan.description}</p> : null}
+        {plan.description ? (
+          <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-400">{planSummaryOnly(plan.description)}</p>
+        ) : null}
       </div>
-      {sessions.map((session) => (
-        <SessionCard
-          key={session.id}
-          session={session}
-          busyId={busyId}
-          skipId={skipId}
-          skipReason={skipReason}
-          setSkipId={setSkipId}
-          setSkipReason={setSkipReason}
-          onComplete={onComplete}
-          onSkip={onSkip}
-        />
-      ))}
+      {sessions.length === 0 ? (
+        <p className="rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-zinc-400">
+          You&apos;re caught up on assigned sessions. When your trainer shares a new block, it will appear here by date.
+        </p>
+      ) : (
+        sessions.map((session) => (
+          <SessionCard
+            key={session.id}
+            session={session}
+            busyId={busyId}
+            skipId={skipId}
+            skipReason={skipReason}
+            setSkipId={setSkipId}
+            setSkipReason={setSkipReason}
+            onComplete={onComplete}
+            onSkip={onSkip}
+          />
+        ))
+      )}
     </div>
   );
 }

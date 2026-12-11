@@ -36,9 +36,9 @@ export function MiraChatLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#030508] text-zinc-100 md:flex-row">
-      <aside className="flex shrink-0 flex-col border-b border-white/10 bg-[#070b12] md:w-56 md:border-b-0 md:border-r">
-        <div className="flex items-center justify-between gap-2 px-4 py-4 md:flex-col md:items-stretch md:gap-4">
+    <div className="app-viewport-shell flex flex-col bg-[#030508] text-zinc-100 md:flex-row">
+      <aside className="safe-px z-20 flex shrink-0 flex-col border-b border-white/10 bg-[#070b12] md:h-full md:w-56 md:overflow-y-auto md:border-b-0 md:border-r md:overscroll-contain">
+        <div className="flex items-center justify-between gap-2 py-3 md:flex-col md:items-stretch md:gap-4 md:py-4">
           <Link href={base} className="flex flex-col gap-1 tracking-tight">
             <MiraLogo height={34} />
           </Link>
@@ -50,7 +50,7 @@ export function MiraChatLayout({ children }: { children: React.ReactNode }) {
             Sign out
           </button>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:overflow-visible md:pb-0">
+        <nav className="flex gap-1 overflow-x-auto pb-3 [-ms-overflow-style:none] [scrollbar-width:none] md:flex-col md:overflow-visible md:pb-0 [&::-webkit-scrollbar]:hidden">
           <Link
             href={base}
             className={`shrink-0 rounded-xl px-4 py-2.5 text-sm font-medium transition md:mx-1 ${
@@ -87,7 +87,7 @@ export function MiraChatLayout({ children }: { children: React.ReactNode }) {
           </button>
         </div>
       </aside>
-      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
     </div>
   );
 }

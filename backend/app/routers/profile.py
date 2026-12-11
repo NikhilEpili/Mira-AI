@@ -6,6 +6,7 @@ from app.deps import get_current_user
 from app.models.fitness import FitnessProfile
 from app.models.user import User
 from app.schemas.profile import FitnessProfileResponse, FitnessProfileUpsert
+from app.services.equipment import normalize_equipment
 
 router = APIRouter(prefix="/profile", tags=["profile"])
 
@@ -31,7 +32,12 @@ async def upsert_profile(
         profile = FitnessProfile(user_id=user.id)
         db.add(profile)
 
-    for field, value in body.model_dump().items():
+    data = body.model_dump()
+    data["equipment_available"] = normalize_equipment(
+        data["training_environment"],
+        data.get("equipment_available"),
+    )
+    for field, value in data.items():
         setattr(profile, field, value)
 
     await db.commit()

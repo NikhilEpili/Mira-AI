@@ -10,19 +10,17 @@ type WorkoutLocation = "gym" | "home";
 
 const WORKOUT_LOCATIONS: Record<
   WorkoutLocation,
-  { label: string; hint: string; training_environment: string; defaultEquipment: string[] }
+  { label: string; hint: string; training_environment: string }
 > = {
   gym: {
-    label: "Gym workouts",
-    hint: "Barbells, machines, cables",
+    label: "I train at a gym",
+    hint: "Mira assumes full gym equipment (barbells, machines, cables, cardio).",
     training_environment: "gym",
-    defaultEquipment: ["barbell", "dumbbells", "cable machine", "machines", "bench"],
   },
   home: {
-    label: "Home workout",
-    hint: "Minimal or bodyweight setup",
+    label: "I train at home",
+    hint: "List only equipment you already have — workouts will match what you own.",
     training_environment: "home",
-    defaultEquipment: ["resistance bands", "dumbbells", "yoga mat", "bodyweight"],
   },
 };
 
@@ -35,7 +33,7 @@ export default function ClientOnboardingPage() {
   const [weeklyDays, setWeeklyDays] = useState(3);
   const [workoutLocation, setWorkoutLocation] = useState<WorkoutLocation>("gym");
   const [dietType, setDietType] = useState("non_vegetarian");
-  const [extraEquipment, setExtraEquipment] = useState("");
+  const [homeEquipment, setHomeEquipment] = useState("");
   const [weightKg, setWeightKg] = useState("");
   const [allergies, setAllergies] = useState("");
   const [injuries, setInjuries] = useState("");
@@ -50,11 +48,19 @@ export default function ClientOnboardingPage() {
     setError(null);
     try {
       const location = WORKOUT_LOCATIONS[workoutLocation];
-      const extras = extraEquipment
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const equipment_available = [...new Set([...location.defaultEquipment, ...extras])];
+      const equipment_available =
+        workoutLocation === "home"
+          ? homeEquipment
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [];
+
+      if (workoutLocation === "home" && equipment_available.length === 0) {
+        setError("List the equipment you have at home (or type bodyweight if you have none).");
+        setLoading(false);
+        return;
+      }
 
       await apiFetch("/api/v1/profile", {
         method: "PUT",
@@ -80,11 +86,11 @@ export default function ClientOnboardingPage() {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 md:p-8">
+    <div className="scroll-main safe-px safe-pb p-4 md:p-8">
       <h1 className="text-3xl font-semibold">Tell Mira about you</h1>
       <p className="mt-2 max-w-2xl text-zinc-400">
-        Save your goals, equipment, and diet so your trainer and Mira can coach you. Your trainer will share your workout
-        plan when it&apos;s ready.
+        Save your goals and diet so your trainer and Mira can coach you. Your trainer will share your workout plan when
+        it&apos;s ready.
       </p>
       <form onSubmit={onSubmit} className="mt-8 grid gap-4 rounded-2xl border border-white/10 bg-white/5 p-6 md:grid-cols-2">
         <Field label="Fitness level">
@@ -125,7 +131,7 @@ export default function ClientOnboardingPage() {
           <input type="number" step="0.1" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} className="field-input" />
         </Field>
         <div className="md:col-span-2">
-          <span className="block text-sm text-zinc-400">Workout setting</span>
+          <span className="block text-sm text-zinc-400">Where do you train?</span>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
             {(Object.entries(WORKOUT_LOCATIONS) as [WorkoutLocation, (typeof WORKOUT_LOCATIONS)["gym"]][]).map(
               ([key, cfg]) => (
@@ -150,16 +156,19 @@ export default function ClientOnboardingPage() {
             )}
           </div>
         </div>
-        <div className="md:col-span-2">
-          <Field label="Additional equipment (optional, comma-separated)">
-            <input
-              value={extraEquipment}
-              onChange={(e) => setExtraEquipment(e.target.value)}
-              placeholder="kettlebell, treadmill"
-              className="field-input"
-            />
-          </Field>
-        </div>
+        {workoutLocation === "home" ? (
+          <div className="md:col-span-2">
+            <Field label="Equipment you have at home (comma-separated)">
+              <input
+                value={homeEquipment}
+                onChange={(e) => setHomeEquipment(e.target.value)}
+                placeholder="resistance bands, dumbbells, yoga mat, bodyweight"
+                className="field-input"
+                required
+              />
+            </Field>
+          </div>
+        ) : null}
         <div className="md:col-span-2">
           <Field label="Allergies">
             <input value={allergies} onChange={(e) => setAllergies(e.target.value)} className="field-input" />

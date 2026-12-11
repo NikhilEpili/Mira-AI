@@ -55,7 +55,7 @@ export function SessionScopeGate({
 
   if (!ready) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#050608] text-zinc-400">
+      <div className="flex min-h-dvh items-center justify-center bg-[#050608] text-zinc-400">
         Loading…
       </div>
     );

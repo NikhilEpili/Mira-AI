@@ -9,6 +9,8 @@ REQUEST_MISSED = "missed_workout"
 REQUEST_SCHEDULE = "schedule_adjustment"
 REQUEST_TEMPORARY = "temporary_substitution"
 REQUEST_PERMANENT = "permanent"
+REQUEST_WORKOUT_CHANGE = "workout_change"
+REQUEST_NUTRITION_CHANGE = "nutrition_change"
 REQUEST_EQUIPMENT = "equipment_mismatch"
 
 

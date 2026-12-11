@@ -1,7 +1,8 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { apiFetch, ProgressEntry } from "@/lib/api";
+import { WorkoutHistoryCard, sortWorkoutSessions } from "@/components/WorkoutHistoryCard";
+import { apiFetch, ProgressEntry, WorkoutPlan } from "@/lib/api";
 import { getToken } from "@/lib/auth-storage";
 
 export default function ClientProgressPage() {
@@ -10,13 +11,18 @@ export default function ClientProgressPage() {
   const [weight, setWeight] = useState("");
   const [workouts, setWorkouts] = useState("1");
   const [notes, setNotes] = useState("");
+  const [activePlan, setActivePlan] = useState<WorkoutPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function load() {
     const token = getToken();
     if (!token) return;
-    const data = await apiFetch<ProgressEntry[]>("/api/v1/progress", { token });
+    const [data, plan] = await Promise.all([
+      apiFetch<ProgressEntry[]>("/api/v1/progress", { token }),
+      apiFetch<WorkoutPlan | null>("/api/v1/workouts/active", { token }),
+    ]);
     setEntries(data);
+    setActivePlan(plan);
   }
 
   useEffect(() => {
@@ -49,10 +55,27 @@ export default function ClientProgressPage() {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 md:p-8">
+    <div className="scroll-main safe-px safe-pb p-4 md:p-8">
       <h1 className="text-3xl font-semibold">Progress</h1>
-      <p className="mt-2 text-zinc-400">Log weight and training days to power streaks and trend insights.</p>
-      <form onSubmit={onSubmit} className="mt-8 grid gap-4 rounded-2xl border border-white/10 bg-white/5 p-6 md:grid-cols-4">
+      <p className="mt-2 text-zinc-400">Completed workouts and daily logs power streaks and trend insights.</p>
+
+      <section className="mt-8 space-y-4">
+        <h2 className="text-xl font-medium">Completed workouts</h2>
+        {activePlan ? (
+          sortWorkoutSessions(activePlan.sessions)
+            .filter((session) => session.status === "completed")
+            .map((session) => <WorkoutHistoryCard key={session.id} session={session} />)
+        ) : (
+          <p className="text-sm text-zinc-500">No shared plan yet.</p>
+        )}
+        {activePlan &&
+        sortWorkoutSessions(activePlan.sessions).filter((session) => session.status === "completed").length === 0 ? (
+          <p className="text-sm text-zinc-500">No completed sessions yet — mark workouts done from the Workouts tab.</p>
+        ) : null}
+      </section>
+
+      <h2 className="mt-10 text-xl font-medium">Daily log</h2>
+      <form onSubmit={onSubmit} className="mt-4 grid gap-4 rounded-2xl border border-white/10 bg-white/5 p-6 md:grid-cols-4">
         <label className="text-sm">
           <span className="text-zinc-400">Date</span>
           <input

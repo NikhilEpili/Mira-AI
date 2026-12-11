@@ -15,7 +15,7 @@ from app.schemas.client import (
     ModificationRequestCreated,
 )
 from app.schemas.workout import WorkoutPlanResponse, WorkoutSessionResponse
-from app.services.meal_suggestions import meal_suggestions_for_profile
+from app.services.nutrition_plan import nutrition_plan_for_profile
 from app.services.workout_helpers import get_active_plan, next_pending_session
 
 router = APIRouter(prefix="/client", tags=["client"])
@@ -73,7 +73,7 @@ async def meals(
     profile = profile_result.scalar_one_or_none()
     if profile is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Complete your profile first")
-    return meal_suggestions_for_profile(profile)
+    return nutrition_plan_for_profile(profile)
 
 
 @router.post("/modification-requests", response_model=ModificationRequestCreated, status_code=201)

@@ -15,9 +15,9 @@ DEMO_MODE_PREFIX = "[Demo mode — rule-based coach, not a live LLM] "
 SYSTEM_PROMPT = """You are MIRA, an expert personal fitness coach. You are supportive, evidence-based, and safety-first.
 Give concise, actionable advice. Ask clarifying questions when requests are ambiguous or injuries are mentioned.
 
-Workout plans: Trainers assign and publish programs. On the client app you do NOT generate or publish plans.
+Workout plans: Trainers assign and publish programs. You receive the full assigned program in context — use it to answer workout questions (exercises, sets, reps, schedule). You do not publish or overwrite plans yourself.
 Missed workouts: record skips when appropriate, notify the trainer, never double the next session or auto-reschedule.
-Modifications: temporary substitutions may be suggested within trainer limits; permanent changes need trainer approval.
+Modifications: temporary substitutions may be suggested within trainer limits; workout/diet/plan changes create trainer modification requests.
 Environments: support gym, home, bodyweight, and calisthenics; respect listed equipment and goals; flag equipment mismatches to the trainer.
 Safety: never encourage training through concerning pain; recommend qualified medical advice for concerning symptoms; never prescribe extreme diets; never diagnose conditions.
 
@@ -52,6 +52,7 @@ def _fallback_reply(
     profile: FitnessProfile | None,
     *,
     extra_system: str = "",
+    assigned_program: str = "",
     intent: str = "general",
 ) -> str:
     lower = user_message.lower()
@@ -74,17 +75,45 @@ def _fallback_reply(
             "Short session plan (~20 min): 2 sets each of squats, push-ups, and rows with 40s rest. "
             "Keep effort moderate — consistency beats cramming volume later."
         )
-    elif intent == "permanent_change":
+    elif intent in ("permanent_change", "workout_change"):
         body = (
-            "I submitted a permanent change request to your trainer for approval. "
-            "Until they respond, follow your assigned plan or ask for temporary substitutions."
+            "I've sent your workout change request to your trainer — they'll see it under Modification requests. "
+            "Until they respond, keep following your current assigned sessions."
+        )
+    elif intent == "nutrition_change":
+        body = (
+            "I've notified your trainer about the diet/nutrition change you asked for. "
+            "They'll review it in Modification requests and can update your plan."
         )
     elif intent == "meals" or any(w in lower for w in ("nutrition", "diet", "eat", "meal")):
         diet = profile.diet_type if profile else "balanced"
         body = (
-            f"For your {diet.replace('_', ' ')} preferences, think Indian home-style plates: dal, roti or rice, sabzi, "
-            "and a protein source (paneer, legumes, eggs, chicken, or fish — no beef or pork). "
-            "Open Nutrition on your dashboard for sample meals aligned with your goal — general guidance only."
+            f"For your {diet.replace('_', ' ')} goal, use the Nutrition tab for a 7-day training plan with macros and "
+            "meal timing around workouts (protein each meal, carbs around sessions). General guidance only."
+        )
+    elif assigned_program and any(
+        w in lower
+        for w in (
+            "workout",
+            "plan",
+            "routine",
+            "program",
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday",
+            "session",
+            "exercise",
+            "what should i do",
+            "what do i do",
+        )
+    ):
+        body = (
+            "Here's your trainer-assigned program — follow these sessions:\n\n"
+            f"{assigned_program[:3500]}"
         )
     elif "workout" in lower or "plan" in lower:
         goal = profile.primary_goal if profile else "general_fitness"
@@ -92,6 +121,8 @@ def _fallback_reply(
             f"Based on your goal ({goal.replace('_', ' ')}), focus on consistency: "
             "hit your planned sessions, progress reps or load gradually, and prioritize sleep."
         )
+        if assigned_program:
+            body += f"\n\nYour assigned program:\n{assigned_program[:2500]}"
     else:
         body = (
             "I'm here to help with training, recovery, meals, and schedule adjustments. "
@@ -154,11 +185,16 @@ async def generate_coach_reply(
     *,
     extra_system: str = "",
     workout_summary: str = "",
+    assigned_program: str = "",
     intent: str = "general",
 ) -> str:
     if not settings.llm_configured:
         return _fallback_reply(
-            user_message, profile, extra_system=extra_system, intent=intent
+            user_message,
+            profile,
+            extra_system=extra_system,
+            assigned_program=assigned_program,
+            intent=intent,
         )
 
     messages: list[dict[str, str]] = [
@@ -185,5 +221,9 @@ async def generate_coach_reply(
             exc,
         )
         return _fallback_reply(
-            user_message, profile, extra_system=extra_system, intent=intent
+            user_message,
+            profile,
+            extra_system=extra_system,
+            assigned_program=assigned_program,
+            intent=intent,
         )

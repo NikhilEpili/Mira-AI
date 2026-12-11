@@ -174,11 +174,45 @@ export type ModificationRequest = {
   created_at: string;
 };
 
-export type MealSuggestions = {
+export type MacroTargets = {
+  calories_kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number;
+};
+
+export type MicronutrientNote = {
+  name: string;
+  amount: string;
+  note: string;
+};
+
+export type MealSlot = {
+  name: string;
+  foods: string;
+  purpose: string;
+};
+
+export type NutritionDayPlan = {
+  day_label: string;
+  training_note: string;
+  meals: MealSlot[];
+  macros: MacroTargets;
+  micronutrients: MicronutrientNote[];
+};
+
+export type NutritionPlan = {
   diet_type: string;
-  suggestions: string[];
+  primary_goal: string;
+  goal_summary: string;
+  daily_targets: MacroTargets;
+  days: NutritionDayPlan[];
   disclaimer: string;
 };
+
+/** @deprecated use NutritionPlan */
+export type MealSuggestions = NutritionPlan;
 
 export type ProgressEntry = {
   id: number;

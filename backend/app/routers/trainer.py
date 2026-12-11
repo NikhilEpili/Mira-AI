@@ -20,7 +20,12 @@ from app.schemas.trainer import (
 )
 from app.schemas.workout import UpdateSessionExercisesRequest, WorkoutPlanResponse
 from app.security import hash_password
-from app.services.trainer_plans import create_draft_plan, publish_plan, update_draft_session_exercises
+from app.services.equipment import normalize_equipment
+from app.services.trainer_plans import (
+    create_draft_plan,
+    publish_plan,
+    update_trainer_session_exercises,
+)
 from app.services.workout_helpers import get_active_plan, get_trainer_draft_plan
 
 router = APIRouter(prefix="/trainer", tags=["trainer"])
@@ -201,6 +206,10 @@ async def assign_workout(
         profile.weekly_workout_days = body.weekly_workout_days
     if body.training_environment:
         profile.training_environment = body.training_environment
+    profile.equipment_available = normalize_equipment(
+        profile.training_environment,
+        profile.equipment_available,
+    )
 
     plan = await create_draft_plan(
         db,
@@ -237,8 +246,12 @@ async def publish_workout_plan(
         published = await publish_plan(db, plan_id, plan.user_id)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    published_id = published.id
     await db.commit()
-    return WorkoutPlanResponse.model_validate(published)
+    loaded = await db.execute(
+        select(WorkoutPlan).where(WorkoutPlan.id == published_id).options(selectinload(WorkoutPlan.sessions))
+    )
+    return loaded.scalar_one()
 
 
 @router.patch("/plans/{plan_id}/sessions/{session_id}", response_model=WorkoutPlanResponse)
@@ -251,17 +264,20 @@ async def edit_draft_session(
 ) -> WorkoutPlan:
     plan_row = await db.execute(select(WorkoutPlan).where(WorkoutPlan.id == plan_id))
     plan = plan_row.scalar_one_or_none()
-    if plan is None or plan.is_published:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Draft plan not found")
+    if plan is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plan not found")
     client_check = await db.execute(
         select(User.id).where(User.id == plan.user_id, User.trainer_id == trainer.id)
     )
     if client_check.scalar_one_or_none() is None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your client plan")
-    await update_draft_session_exercises(db, plan_id, session_id, body.exercises)
+    try:
+        updated = await update_trainer_session_exercises(db, plan_id, session_id, body.exercises)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     await db.commit()
     loaded = await db.execute(
-        select(WorkoutPlan).where(WorkoutPlan.id == plan_id).options(selectinload(WorkoutPlan.sessions))
+        select(WorkoutPlan).where(WorkoutPlan.id == updated.id).options(selectinload(WorkoutPlan.sessions))
     )
     return loaded.scalar_one()
 
