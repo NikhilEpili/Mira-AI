@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.fitness import FitnessProfile
 from app.models.user import User
 from app.services.ai_coach import generate_coach_reply
-from app.services.workout_generator import build_plan_payload
+from app.services.workout_plan_builder import build_plan_for_profile
 from app.services.workout_helpers import format_sessions_for_display
 
 TRAINER_PLAN_PROMPT = """You are helping a human trainer review a workout plan draft for their client.
@@ -23,13 +23,14 @@ async def mira_trainer_plan_brief(
     profile: FitnessProfile,
     *,
     trainer_notes: str = "",
-) -> tuple[str, str, str, dict[str, Any], list[tuple[str, list[dict[str, Any]]]]]:
-    title, description, focus, schedule, sessions = build_plan_payload(
-        profile.primary_goal,
-        profile.fitness_level,
-        profile.weekly_workout_days,
-        training_environment=profile.training_environment,
-        equipment_available=profile.equipment_available,
+) -> tuple[str, str, str, dict[str, Any], list[tuple[str, list[dict[str, Any]]]], list[str]]:
+    title, description, focus, schedule, sessions, warnings = await build_plan_for_profile(
+        db,
+        profile,
+        client=client,
+        trainer_notes=trainer_notes,
+        use_mira=True,
+        client_name=client.display_name,
     )
 
     session_text = format_sessions_for_display(sessions)
@@ -52,4 +53,4 @@ async def mira_trainer_plan_brief(
         f"{description}\n\nMira review:\n{brief.strip()}\n\n"
         f"Assigned sessions:\n{session_text}"
     )
-    return title, description, focus, schedule, sessions
+    return title, description, focus, schedule, sessions, warnings

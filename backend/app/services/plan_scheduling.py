@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from app.services.workout_generator import DAY_LABELS
+from app.services.workout_engine.constants import DAY_LABELS
 
 
 def schedule_session_dates(day_labels: list[str], start: date | None = None) -> list[date]:

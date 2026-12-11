@@ -66,7 +66,7 @@ All routes are under `/api/v1`:
 | Prefix | Purpose |
 |--------|---------|
 | `/auth` | Register, login, me |
-| `/trainer` | Dashboard, clients, assign workouts, approve/reject modifications |
+| `/trainer` | Dashboard, clients, assign/preview workouts, exercise substitute, approve/reject modifications |
 | `/client` | Client dashboard, meals, modification requests |
 | `/chat` | Mira chat (isolated per client). `/coach/chat` remains as an alias |
 | `/workouts` | Active plan, complete/skip sessions |
@@ -94,12 +94,23 @@ All routes are under `/api/v1`:
 
 Without a working LLM (no key, Ollama stopped, or API error), Mira responses are prefixed with **`[Demo mode — rule-based coach, not a live LLM]`**.
 
+## Workout generation engine
+
+Deterministic plan builder (Kinetic exercise catalog + template splits):
+
+- **Catalog:** `backend/data/exercises_catalog.json` (generated via `backend/scripts/import_kinetic_exercises.py` from [kinetic-place/exercises-db](https://github.com/kinetic-place/exercises-db)); HYROX extras in `hyrox_extensions.json`.
+- **DB tables:** `exercises`, `split_templates` (seeded on API startup).
+- **Trainer APIs:** `POST /api/v1/trainer/clients/{publicId}/preview-workout`, `POST /api/v1/trainer/substitute-exercise`.
+- **Natural language:** `trainer_notes` on assign is parsed into `WorkoutGenerationConfig` (rules + optional Mira LLM), then exercises are selected with strict equipment filtering and validation warnings on the plan.
+
 ## Project layout
 
 ```text
 Mira-AI/
-  backend/app/     FastAPI, models, Mira chat actions, seed
-  frontend/src/    Client + trainer dashboards
+  backend/app/              FastAPI, models, Mira chat actions, seed
+  backend/app/services/workout_engine/   Templates, catalog, generator, parsing
+  backend/data/             Exercise catalog JSON
+  frontend/src/             Client + trainer dashboards
 ```
 
 ## License

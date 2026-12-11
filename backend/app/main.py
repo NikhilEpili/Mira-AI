@@ -7,7 +7,7 @@ from app.config import settings
 from app.database import AsyncSessionLocal, Base, engine
 from app.db_migrate import apply_sqlite_patches
 from app.routers import auth, chat, client, coach, profile, progress, trainer, workouts
-from app.seed import seed_demo_users
+from app.seed import seed_catalog_and_templates, seed_demo_users
 
 
 @asynccontextmanager
@@ -15,9 +15,11 @@ async def lifespan(_: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     await apply_sqlite_patches(engine)
-    if settings.seed_demo_data:
-        async with AsyncSessionLocal() as session:
+    async with AsyncSessionLocal() as session:
+        await seed_catalog_and_templates(session)
+        if settings.seed_demo_data:
             await seed_demo_users(session)
+        await session.commit()
     yield
 
 

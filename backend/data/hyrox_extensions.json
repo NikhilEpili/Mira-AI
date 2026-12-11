@@ -1,0 +1,72 @@
+[
+  {
+    "external_id": "mira-hyrox-skierg",
+    "name": "SkiErg",
+    "slug": "ski-erg",
+    "primary_muscles": ["lats"],
+    "secondary_muscles": ["triceps", "abdominals"],
+    "equipment_tokens": ["ski_erg"],
+    "difficulty": "intermediate",
+    "mechanics": "compound",
+    "force_type": "pull",
+    "category": "cardio",
+    "tags": ["hyrox", "conditioning"],
+    "source": "mira_hyrox"
+  },
+  {
+    "external_id": "mira-hyrox-burpee-broad-jump",
+    "name": "Burpee Broad Jump",
+    "slug": "burpee-broad-jump",
+    "primary_muscles": ["quadriceps"],
+    "secondary_muscles": ["glutes", "chest", "shoulders"],
+    "equipment_tokens": ["bodyweight"],
+    "difficulty": "intermediate",
+    "mechanics": "compound",
+    "force_type": "push",
+    "category": "cardio",
+    "tags": ["hyrox", "conditioning"],
+    "source": "mira_hyrox"
+  },
+  {
+    "external_id": "mira-hyrox-sandbag-lunge",
+    "name": "Sandbag Walking Lunge",
+    "slug": "sandbag-walking-lunge",
+    "primary_muscles": ["quadriceps"],
+    "secondary_muscles": ["glutes", "hamstrings"],
+    "equipment_tokens": ["sandbag"],
+    "difficulty": "intermediate",
+    "mechanics": "compound",
+    "force_type": "push",
+    "category": "strongman",
+    "tags": ["hyrox", "functional"],
+    "source": "mira_hyrox"
+  },
+  {
+    "external_id": "mira-hyrox-wall-ball",
+    "name": "Wall Ball Shot",
+    "slug": "wall-ball-shot",
+    "primary_muscles": ["quadriceps"],
+    "secondary_muscles": ["glutes", "shoulders"],
+    "equipment_tokens": ["wall_ball"],
+    "difficulty": "beginner",
+    "mechanics": "compound",
+    "force_type": "push",
+    "category": "cardio",
+    "tags": ["hyrox", "conditioning"],
+    "source": "mira_hyrox"
+  },
+  {
+    "external_id": "mira-hyrox-sled-pull",
+    "name": "Sled Pull",
+    "slug": "sled-pull-hyrox",
+    "primary_muscles": ["hamstrings"],
+    "secondary_muscles": ["glutes", "lats", "forearms"],
+    "equipment_tokens": ["sled"],
+    "difficulty": "intermediate",
+    "mechanics": "compound",
+    "force_type": "pull",
+    "category": "strongman",
+    "tags": ["hyrox", "functional"],
+    "source": "mira_hyrox"
+  }
+]

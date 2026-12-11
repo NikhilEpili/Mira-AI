@@ -19,6 +19,16 @@ from app.schemas.trainer import (
     TrainerDashboardStats,
 )
 from app.schemas.workout import UpdateSessionExercisesRequest, WorkoutPlanResponse
+from app.schemas.workout_generation import (
+    PreviewWorkoutRequest,
+    PreviewWorkoutResponse,
+    SubstituteExerciseRequest,
+    SubstituteExerciseResponse,
+    WorkoutGenerationConfig,
+)
+from app.services.workout_engine.catalog import load_catalog_from_db
+from app.services.workout_engine.substitutions import substitute_exercise
+from app.services.workout_plan_builder import build_plan_for_profile, resolve_generation_config
 from app.security import hash_password
 from app.services.equipment import normalize_equipment
 from app.services.trainer_plans import (
@@ -183,6 +193,77 @@ async def client_detail(
         profile=profile,
         active_plan=WorkoutPlanResponse.model_validate(published) if published else None,
         draft_plan=WorkoutPlanResponse.model_validate(draft) if draft else None,
+    )
+
+
+@router.post("/clients/{client_public_id}/preview-workout", response_model=PreviewWorkoutResponse)
+async def preview_workout(
+    body: PreviewWorkoutRequest,
+    client: User = Depends(get_client_owned),
+    trainer: User = Depends(get_trainer_user),
+    db: AsyncSession = Depends(get_db),
+) -> PreviewWorkoutResponse:
+    profile_result = await db.execute(select(FitnessProfile).where(FitnessProfile.user_id == client.id))
+    profile = profile_result.scalar_one_or_none()
+    if profile is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Client profile missing")
+
+    if body.primary_goal:
+        profile.primary_goal = body.primary_goal
+    if body.fitness_level:
+        profile.fitness_level = body.fitness_level
+    if body.weekly_workout_days:
+        profile.weekly_workout_days = body.weekly_workout_days
+    if body.training_environment:
+        profile.training_environment = body.training_environment
+    if body.equipment_available is not None:
+        profile.equipment_available = body.equipment_available
+
+    override = body.generation_config
+    notes = body.trainer_request or ""
+    if override is None and notes.strip():
+        override = await resolve_generation_config(
+            profile,
+            client=client,
+            trainer_notes=notes,
+            use_mira=True,
+            client_name=client.display_name,
+        )
+
+    title, _desc, focus, schedule, sessions, warnings = await build_plan_for_profile(
+        db,
+        profile,
+        client=client,
+        trainer_notes=notes,
+        use_mira=bool(notes.strip()),
+        client_name=client.display_name,
+        generation_config=override,
+    )
+    session_payload = [
+        {"day_label": label, "exercises": exercises} for label, exercises in sessions
+    ]
+    return PreviewWorkoutResponse(
+        title=title,
+        focus=focus,
+        warnings=warnings,
+        generation_config=schedule.get("generation_config", {}),
+        sessions=session_payload,
+    )
+
+
+@router.post("/substitute-exercise", response_model=SubstituteExerciseResponse)
+async def suggest_substitute_exercise(
+    body: SubstituteExerciseRequest,
+    trainer: User = Depends(get_trainer_user),
+    db: AsyncSession = Depends(get_db),
+) -> SubstituteExerciseResponse:
+    catalog = await load_catalog_from_db(db)
+    config = WorkoutGenerationConfig()
+    return substitute_exercise(
+        config,
+        body.exercise_name,
+        session_muscles=body.session_muscles,
+        catalog=catalog,
     )
 
 

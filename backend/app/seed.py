@@ -4,9 +4,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.fitness import FitnessProfile, WorkoutPlan, WorkoutSession
 from app.models.user import ROLE_CLIENT, ROLE_TRAINER, User
 from app.security import hash_password
+from app.services.workout_engine.catalog import ensure_exercises_seeded
+from app.services.workout_engine.template_seed import ensure_split_templates_seeded
 from app.services.workout_generator import build_plan_payload
 
 DEMO_PASSWORD = "Mira123!"
+
+
+async def seed_catalog_and_templates(db: AsyncSession) -> None:
+    await ensure_exercises_seeded(db)
+    await ensure_split_templates_seeded(db)
 
 
 async def seed_demo_users(db: AsyncSession) -> None:

@@ -11,7 +11,7 @@ from app.models.user import User
 from app.services.plan_scheduling import schedule_session_dates
 from app.services.trainer_plan_mira import mira_trainer_plan_brief
 from app.services.trainer_session_notes import sessions_from_trainer_notes
-from app.services.workout_generator import build_plan_payload
+from app.services.workout_plan_builder import _looks_like_explicit_program, build_plan_for_profile
 from app.services.workout_helpers import rebuild_plan_description
 from app.models.fitness import FitnessProfile
 
@@ -170,21 +170,22 @@ async def create_draft_plan(
 ) -> WorkoutPlan:
     await delete_client_drafts(db, client.id)
     if use_mira:
-        plan_title, description, focus, schedule, sessions = await mira_trainer_plan_brief(
+        plan_title, description, focus, schedule, sessions, _warnings = await mira_trainer_plan_brief(
             db, trainer, client, profile, trainer_notes=trainer_notes
         )
     else:
-        plan_title, description, focus, schedule, sessions = build_plan_payload(
-            profile.primary_goal,
-            profile.fitness_level,
-            profile.weekly_workout_days,
-            training_environment=profile.training_environment,
-            equipment_available=profile.equipment_available,
+        plan_title, description, focus, schedule, sessions, _warnings = await build_plan_for_profile(
+            db,
+            profile,
+            client=client,
+            trainer_notes=trainer_notes,
+            use_mira=False,
+            client_name=client.display_name,
         )
     if title:
         plan_title = title
 
-    if trainer_notes.strip():
+    if trainer_notes.strip() and _looks_like_explicit_program(trainer_notes):
         sessions = await sessions_from_trainer_notes(
             trainer, client, profile, trainer_notes, sessions
         )
