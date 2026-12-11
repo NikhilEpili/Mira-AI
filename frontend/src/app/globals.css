@@ -76,3 +76,94 @@ select.field-input {
   background: rgb(0 0 0 / 0.3);
   padding: 0.5rem 0.75rem;
 }
+
+.mira-markdown {
+  max-width: none;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: rgb(228 228 231);
+}
+
+.mira-markdown > :first-child {
+  margin-top: 0;
+}
+
+.mira-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.mira-markdown h1,
+.mira-markdown h2,
+.mira-markdown h3,
+.mira-markdown h4 {
+  font-weight: 600;
+  color: rgb(244 244 245);
+  margin: 1rem 0 0.5rem;
+  line-height: 1.35;
+}
+
+.mira-markdown h2 {
+  font-size: 1.05rem;
+}
+
+.mira-markdown h3 {
+  font-size: 0.98rem;
+}
+
+.mira-markdown p {
+  margin: 0.5rem 0;
+}
+
+.mira-markdown strong {
+  font-weight: 600;
+  color: rgb(250 250 250);
+}
+
+.mira-markdown ul,
+.mira-markdown ol {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+
+.mira-markdown li {
+  margin: 0.25rem 0;
+}
+
+.mira-markdown li::marker {
+  color: rgb(110 231 183 / 0.85);
+}
+
+.mira-markdown hr {
+  margin: 0.85rem 0;
+  border: 0;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+}
+
+.mira-markdown table {
+  width: 100%;
+  margin: 0.75rem 0;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.mira-markdown th,
+.mira-markdown td {
+  border: 1px solid rgb(255 255 255 / 0.12);
+  padding: 0.45rem 0.55rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.mira-markdown th {
+  background: rgb(255 255 255 / 0.06);
+  font-weight: 600;
+  color: rgb(244 244 245);
+}
+
+.mira-markdown code {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.8em;
+  background: rgb(255 255 255 / 0.06);
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.25rem;
+}

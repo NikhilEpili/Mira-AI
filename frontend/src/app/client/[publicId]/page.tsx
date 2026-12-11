@@ -2,9 +2,12 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
+import { MiraMarkdown } from "@/components/MiraMarkdown";
 import { apiFetch, CoachMessage } from "@/lib/api";
 import { getToken } from "@/lib/auth-storage";
 import { clientPath } from "@/lib/routes";
+
+type ChatMessage = CoachMessage & { pending?: boolean };
 
 const STARTERS = [
   "I only have 25 minutes today — what should I do?",
@@ -16,7 +19,7 @@ const STARTERS = [
 export default function ClientChatPage() {
   const params = useParams();
   const publicId = typeof params.publicId === "string" ? params.publicId : "";
-  const [messages, setMessages] = useState<CoachMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +41,16 @@ export default function ClientChatPage() {
     const token = getToken();
     const trimmed = text.trim();
     if (!token || !trimmed || loading) return;
+    const pendingId = -Date.now();
+    const optimistic: ChatMessage = {
+      id: pendingId,
+      role: "user",
+      content: trimmed,
+      created_at: new Date().toISOString(),
+      pending: true,
+    };
     setInput("");
+    setMessages((prev) => [...prev, optimistic]);
     setLoading(true);
     setError(null);
     try {
@@ -49,6 +61,8 @@ export default function ClientChatPage() {
       });
       setMessages(res.history);
     } catch (err) {
+      setMessages((prev) => prev.filter((m) => m.id !== pendingId));
+      setInput(trimmed);
       setError(err instanceof Error ? err.message : "Failed to send message");
     } finally {
       setLoading(false);
@@ -97,18 +111,18 @@ export default function ClientChatPage() {
           {messages.map((m) => (
             <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
               <div
-                className={`max-w-[min(100%,42rem)] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                className={`max-w-[min(100%,42rem)] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                   m.role === "user"
-                    ? "bg-emerald-500/20 text-emerald-50 ring-1 ring-emerald-500/25"
+                    ? "bg-emerald-500/20 text-emerald-50 ring-1 ring-emerald-500/25 whitespace-pre-wrap"
                     : "bg-[#0d1219] text-zinc-200 ring-1 ring-white/10"
-                }`}
+                } ${m.pending ? "opacity-90" : ""}`}
               >
                 {m.role === "assistant" ? (
                   <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-emerald-400/90">
                     Mira
                   </span>
                 ) : null}
-                {m.content}
+                {m.role === "assistant" ? <MiraMarkdown content={m.content} /> : m.content}
               </div>
             </div>
           ))}

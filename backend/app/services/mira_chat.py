@@ -33,11 +33,43 @@ INTENT_MISSED = "missed_workout"
 INTENT_GYM_UNAVAILABLE = "gym_unavailable"
 INTENT_SHORT_TIME = "short_time"
 INTENT_PERMANENT_CHANGE = "permanent_change"
+INTENT_SESSION_TWEAK = "session_tweak"
 INTENT_WORKOUT_CHANGE = "workout_change"
 INTENT_NUTRITION_CHANGE = "nutrition_change"
 INTENT_MEALS = "meals"
 INTENT_PAIN = "pain"
 INTENT_GENERAL = "general"
+
+_WEEKDAYS = (
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+)
+
+_SESSION_TWEAK_PHRASES = (
+    "temporary substitution",
+    "just for today",
+    "just for this session",
+    "this session only",
+    "for one session",
+    "for today only",
+)
+
+_TRAINER_REVIEW_PHRASES = (
+    "notify trainer",
+    "tell my trainer",
+    "tell the trainer",
+    "ask my trainer",
+    "ask the trainer",
+    "send to trainer",
+    "trainer approval",
+    "trainer to review",
+    "trainer to approve",
+)
 
 _GYM_EQUIPMENT_HINTS = ("barbell", "cable", "machine", "rack", "smith", "lat pulldown", "treadmill")
 
@@ -54,29 +86,50 @@ _CLIENT_COACH_RULES = (
 )
 
 
-def _wants_workout_modification(lower: str) -> bool:
+def _is_session_tweak(lower: str) -> bool:
+    if any(p in lower for p in _SESSION_TWEAK_PHRASES):
+        return True
+    if any(day in lower for day in _WEEKDAYS) and re.search(
+        r"\b(add|swap|replace|remove|drop|substitute|include)\b", lower
+    ):
+        return True
+    if re.search(
+        r"\b(add|swap|replace|remove|drop|substitute)\b.+\b(exercise|session|leg day|leg press)\b",
+        lower,
+    ):
+        return True
+    if re.search(r"\badjust\b.+\b(leg day|session|workout)\b", lower):
+        return True
+    if "accordingly" in lower and "workout" in lower:
+        return True
+    return False
+
+
+def _wants_trainer_workout_review(lower: str) -> bool:
+    return any(p in lower for p in _TRAINER_REVIEW_PHRASES)
+
+
+def _wants_program_change(lower: str) -> bool:
     phrases = (
-        "modify my workout",
-        "change my workout",
-        "modify something in my workout",
-        "change the workout",
-        "swap exercise",
-        "replace exercise",
-        "different exercise",
         "change my program",
         "change my plan",
         "change my routine",
-        "workout modification",
         "update my program",
         "update my plan",
+        "workout modification",
+        "new program",
         "don't want to do",
         "dont want to do",
     )
     if any(p in lower for p in phrases):
         return True
-    return "modify" in lower and any(
-        w in lower for w in ("workout", "exercise", "program", "plan", "routine", "session")
-    )
+    if "modify" in lower and any(w in lower for w in ("program", "plan", "routine")):
+        return True
+    if "change" in lower and any(w in lower for w in ("program", "plan", "routine")):
+        return True
+    if "modify my workout" in lower or "change my workout" in lower:
+        return not _is_session_tweak(lower)
+    return False
 
 
 def _wants_nutrition_modification(lower: str) -> bool:
@@ -111,7 +164,9 @@ def classify_intent(message: str) -> str:
         return INTENT_SHORT_TIME
     if any(p in lower for p in ("permanent change", "change the plan forever", "new program")):
         return INTENT_PERMANENT_CHANGE
-    if _wants_workout_modification(lower):
+    if _is_session_tweak(lower):
+        return INTENT_SESSION_TWEAK
+    if _wants_trainer_workout_review(lower) or _wants_program_change(lower):
         return INTENT_WORKOUT_CHANGE
     if _wants_nutrition_modification(lower):
         return INTENT_NUTRITION_CHANGE
@@ -235,6 +290,14 @@ async def _action_context(
             extra_system += f"\nACTION: Created trainer approval request #{mod.id} for permanent program change."
             action_notes["modification_request_id"] = mod.id
 
+    elif intent == INTENT_SESSION_TWEAK:
+        extra_system += (
+            "\nACTION: Temporary session-level tweak (add/swap/adjust exercises for a day). "
+            "Reply with GitHub-flavored markdown: use ## headings, **bold**, bullet lists, and tables. "
+            "Update the relevant session only. Do NOT create a trainer modification request "
+            "and do NOT tell the client the trainer was notified unless they explicitly asked."
+        )
+
     elif intent == INTENT_WORKOUT_CHANGE:
         mod = await notify_trainer(
             db,
@@ -246,9 +309,8 @@ async def _action_context(
         )
         if mod:
             extra_system += (
-                f"\nACTION: Notified trainer of workout change request #{mod.id}. "
-                "Acknowledge the request; explain their trainer will review in Modification requests. "
-                "You may suggest temporary options only if safe and within profile limits."
+                f"\nACTION: Notified trainer of program change request #{mod.id}. "
+                "Acknowledge the request; explain their trainer will review in Modification requests."
             )
             action_notes["modification_request_id"] = mod.id
 
