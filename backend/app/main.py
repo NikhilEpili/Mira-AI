@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -57,4 +58,6 @@ async def health() -> dict[str, str]:
         "llm": llm_status,
         "ai_provider": settings.ai_provider,
         "llm_backends": ",".join(backends) if backends else "demo_only",
+        "git_commit": os.environ.get("RENDER_GIT_COMMIT", "local"),
+        "release": "chat-markdown-session-tweak-v1",
     }
