@@ -1,0 +1,31 @@
+# Render Blueprint: MIRA API (free web tier) + manual Neon Postgres (free).
+# After deploy, set NEXT_PUBLIC_API_URL on Vercel to the Render service URL.
+#
+# 1. Create a free DB at https://neon.tech → copy pooled connection string.
+# 2. In Render dashboard → mira-api → Environment → add DATABASE_URL (and optional OPENAI_API_KEY).
+services:
+  - type: web
+    name: mira-api
+    runtime: python
+    region: oregon
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://mira-orpin-pi.vercel.app,https://mira-nikhilepilis-projects.vercel.app,http://localhost:3000
+      - key: SEED_DEMO_DATA
+        value: "true"
+      - key: AI_PROVIDER
+        value: openai
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false

@@ -1,5 +1,7 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.db_url import normalize_async_database_url
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
@@ -19,6 +21,10 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.0-flash"
     seed_demo_data: bool = False
+
+    @property
+    def async_database_url(self) -> str:
+        return normalize_async_database_url(self.database_url)
 
     @property
     def cors_origin_list(self) -> list[str]:
