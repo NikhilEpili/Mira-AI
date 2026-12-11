@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, JSON, String, Text, func
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -104,6 +104,31 @@ class WorkoutModificationRequest(Base):
 
     client: Mapped["User"] = relationship(foreign_keys=[client_id])
     trainer: Mapped["User | None"] = relationship(foreign_keys=[trainer_id])
+
+
+class RoutineProgressLog(Base):
+    __tablename__ = "routine_progress_logs"
+    __table_args__ = (
+        UniqueConstraint("user_id", "session_id", "performed_on", name="uq_routine_progress_session_day"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("workout_plans.id", ondelete="CASCADE"), index=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("workout_sessions.id", ondelete="CASCADE"), index=True)
+    performed_on: Mapped[date] = mapped_column(Date, index=True)
+    exercises: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    client_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    anomaly_flags: Mapped[list[str]] = mapped_column(JSON, default=list)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    session: Mapped["WorkoutSession"] = relationship(foreign_keys=[session_id])
+    plan: Mapped["WorkoutPlan"] = relationship(foreign_keys=[plan_id])
 
 
 class ProgressEntry(Base):

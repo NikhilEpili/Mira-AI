@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { RoutineProgressTracker } from "@/components/RoutineProgressTracker";
 import { WorkoutHistoryCard, sortWorkoutSessions } from "@/components/WorkoutHistoryCard";
 import { apiFetch, ProgressEntry, WorkoutPlan } from "@/lib/api";
 import { getToken } from "@/lib/auth-storage";
@@ -59,7 +60,9 @@ export default function ClientProgressPage() {
       <h1 className="text-3xl font-semibold">Progress</h1>
       <p className="mt-2 text-zinc-400">Completed workouts and daily logs power streaks and trend insights.</p>
 
-      <section className="mt-8 space-y-4">
+      <RoutineProgressTracker plan={activePlan} onPlanChange={setActivePlan} />
+
+      <section className="mt-10 space-y-4">
         <h2 className="text-xl font-medium">Completed workouts</h2>
         {activePlan ? (
           sortWorkoutSessions(activePlan.sessions)

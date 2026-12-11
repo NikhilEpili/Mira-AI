@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import AsyncSessionLocal, Base, engine
 from app.db_migrate import apply_sqlite_patches
-from app.routers import auth, chat, client, coach, profile, progress, trainer, workouts
+from app.routers import auth, chat, client, coach, profile, progress, routine_progress, trainer, workouts
 from app.seed import seed_catalog_and_templates, seed_demo_users
 
 
@@ -42,6 +42,7 @@ app.include_router(profile.router, prefix="/api/v1")
 app.include_router(coach.router, prefix="/api/v1")
 app.include_router(workouts.router, prefix="/api/v1")
 app.include_router(progress.router, prefix="/api/v1")
+app.include_router(routine_progress.router, prefix="/api/v1")
 
 
 @app.get("/health")

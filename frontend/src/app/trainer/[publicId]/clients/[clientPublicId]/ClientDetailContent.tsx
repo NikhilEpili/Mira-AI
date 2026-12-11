@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { TrainerRoutineProgress } from "@/components/TrainerRoutineProgress";
 import { apiFetch, ClientDetail, WorkoutPlan, WorkoutSession } from "@/lib/api";
 import { getToken } from "@/lib/auth-storage";
 
@@ -178,6 +179,8 @@ export function ClientDetailContent() {
           editable
         />
       ) : null}
+
+      <TrainerRoutineProgress clientPublicId={clientPublicId} />
 
       {detail.active_plan ? (
         <PlanBlock

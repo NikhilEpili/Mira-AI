@@ -222,3 +222,33 @@ export type ProgressEntry = {
   workouts_completed: number;
   notes: string | null;
 };
+
+export type SetPerformed = {
+  reps: number | null;
+  weight_kg: number | null;
+  completed: boolean;
+};
+
+export type ExerciseLogItem = {
+  name: string;
+  prescription_sets?: number | null;
+  prescription_reps?: string | null;
+  prescription_rest_sec?: number | null;
+  sets_performed: SetPerformed[];
+};
+
+export type RoutineProgressLog = {
+  id: number;
+  session_id: number;
+  plan_id: number;
+  performed_on: string;
+  day_label: string;
+  scheduled_on: string | null;
+  session_status: string;
+  exercises: ExerciseLogItem[];
+  client_notes: string | null;
+  anomaly_flags: string[];
+  revision: number;
+  created_at: string;
+  updated_at: string;
+};
