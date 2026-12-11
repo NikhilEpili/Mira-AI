@@ -23,6 +23,7 @@ services:
         value: https://mira-orpin-pi.vercel.app,https://mira-nikhilepilis-projects.vercel.app,http://localhost:3000
       - key: SEED_DEMO_DATA
         value: "true"
+      # Without OPENAI_API_KEY, chat falls back to built-in demo responses.
       - key: AI_PROVIDER
         value: openai
       - key: OPENAI_API_KEY
