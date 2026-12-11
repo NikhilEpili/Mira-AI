@@ -1,0 +1,189 @@
+import logging
+from typing import Any
+
+import httpx
+
+from app.config import settings
+from app.models.fitness import FitnessProfile
+from app.models.user import User
+from app.services.nutrition_policy import INDIAN_NUTRITION_POLICY
+
+logger = logging.getLogger(__name__)
+
+DEMO_MODE_PREFIX = "[Demo mode — rule-based coach, not a live LLM] "
+
+SYSTEM_PROMPT = """You are MIRA, an expert personal fitness coach. You are supportive, evidence-based, and safety-first.
+Give concise, actionable advice. Ask clarifying questions when requests are ambiguous or injuries are mentioned.
+
+Workout plans: Trainers assign and publish programs. On the client app you do NOT generate or publish plans.
+Missed workouts: record skips when appropriate, notify the trainer, never double the next session or auto-reschedule.
+Modifications: temporary substitutions may be suggested within trainer limits; permanent changes need trainer approval.
+Environments: support gym, home, bodyweight, and calisthenics; respect listed equipment and goals; flag equipment mismatches to the trainer.
+Safety: never encourage training through concerning pain; recommend qualified medical advice for concerning symptoms; never prescribe extreme diets; never diagnose conditions.
+
+""" + INDIAN_NUTRITION_POLICY
+
+
+def _profile_context(profile: FitnessProfile | None) -> str:
+    if profile is None:
+        return "User has not completed onboarding yet."
+    parts = [
+        f"Goal: {profile.primary_goal}",
+        f"Level: {profile.fitness_level}",
+        f"Training days/week: {profile.weekly_workout_days}",
+        f"Environment: {profile.training_environment}",
+        f"Diet: {profile.diet_type}",
+    ]
+    if profile.equipment_available:
+        parts.append(f"Equipment: {', '.join(profile.equipment_available)}")
+    if profile.weight_kg:
+        parts.append(f"Weight: {profile.weight_kg} kg")
+    if profile.allergies:
+        parts.append(f"Allergies: {profile.allergies}")
+    if profile.food_exclusions:
+        parts.append(f"Food exclusions: {profile.food_exclusions}")
+    if profile.injuries_notes:
+        parts.append(f"Injuries/limitations: {profile.injuries_notes}")
+    return "; ".join(parts)
+
+
+def _fallback_reply(
+    user_message: str,
+    profile: FitnessProfile | None,
+    *,
+    extra_system: str = "",
+    intent: str = "general",
+) -> str:
+    lower = user_message.lower()
+    if intent == "pain" or any(w in lower for w in ("hurt", "pain", "injury")):
+        body = (
+            "I'm sorry you're dealing with discomfort. Stop any movement that sharpens pain, "
+            "use relative rest, and consider a clinician if it persists. "
+            "Tell me where it hurts and what movement triggers it so I can suggest safer alternatives."
+        )
+    elif "gym_unavailable" in intent or "missed_workout" in intent:
+        body = (
+            "I've logged today as a skip — we won't pile extra volume onto your next session. "
+            "If you have 20 minutes at home, try: bodyweight squats, incline push-ups, glute bridges, and a plank. "
+            "Want me to walk you through reps and rest?"
+        )
+        if extra_system:
+            body = extra_system.split("ACTION TAKEN:")[-1].strip() if "ACTION" in extra_system else body
+    elif intent == "short_time":
+        body = (
+            "Short session plan (~20 min): 2 sets each of squats, push-ups, and rows with 40s rest. "
+            "Keep effort moderate — consistency beats cramming volume later."
+        )
+    elif intent == "permanent_change":
+        body = (
+            "I submitted a permanent change request to your trainer for approval. "
+            "Until they respond, follow your assigned plan or ask for temporary substitutions."
+        )
+    elif intent == "meals" or any(w in lower for w in ("nutrition", "diet", "eat", "meal")):
+        diet = profile.diet_type if profile else "balanced"
+        body = (
+            f"For your {diet.replace('_', ' ')} preferences, think Indian home-style plates: dal, roti or rice, sabzi, "
+            "and a protein source (paneer, legumes, eggs, chicken, or fish — no beef or pork). "
+            "Open Nutrition on your dashboard for sample meals aligned with your goal — general guidance only."
+        )
+    elif "workout" in lower or "plan" in lower:
+        goal = profile.primary_goal if profile else "general_fitness"
+        body = (
+            f"Based on your goal ({goal.replace('_', ' ')}), focus on consistency: "
+            "hit your planned sessions, progress reps or load gradually, and prioritize sleep."
+        )
+    else:
+        body = (
+            "I'm here to help with training, recovery, meals, and schedule adjustments. "
+            "What would you like to tackle today?"
+        )
+
+    if extra_system and intent == "general":
+        body += f"\n\nContext: {extra_system[:400]}"
+
+    return DEMO_MODE_PREFIX + body
+
+
+async def _call_openai_compatible(messages: list[dict[str, str]]) -> str:
+    url = f"{settings.chat_completions_base_url.rstrip('/')}/chat/completions"
+    payload: dict[str, Any] = {
+        "model": settings.chat_completions_model,
+        "messages": messages,
+        "temperature": 0.6,
+        "max_tokens": 700,
+    }
+    headers = {
+        "Authorization": f"Bearer {settings.chat_completions_api_key}",
+        "Content-Type": "application/json",
+    }
+    async with httpx.AsyncClient(timeout=settings.llm_timeout_seconds) as client:
+        response = await client.post(url, json=payload, headers=headers)
+        response.raise_for_status()
+        data = response.json()
+        return str(data["choices"][0]["message"]["content"]).strip()
+
+
+async def _call_gemini(messages: list[dict[str, str]]) -> str:
+    system_parts = [m["content"] for m in messages if m["role"] == "system"]
+    user_parts = [m for m in messages if m["role"] != "system"]
+    contents = []
+    for m in user_parts:
+        role = "user" if m["role"] == "user" else "model"
+        contents.append({"role": role, "parts": [{"text": m["content"]}]})
+    url = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{settings.gemini_model}:generateContent?key={settings.gemini_api_key}"
+    )
+    payload: dict[str, Any] = {
+        "contents": contents,
+        "systemInstruction": {"parts": [{"text": "\n\n".join(system_parts)}]},
+        "generationConfig": {"temperature": 0.6, "maxOutputTokens": 700},
+    }
+    async with httpx.AsyncClient(timeout=45.0) as client:
+        response = await client.post(url, json=payload)
+        response.raise_for_status()
+        data = response.json()
+        return str(data["candidates"][0]["content"]["parts"][0]["text"]).strip()
+
+
+async def generate_coach_reply(
+    user: User,
+    profile: FitnessProfile | None,
+    history: list[dict[str, str]],
+    user_message: str,
+    *,
+    extra_system: str = "",
+    workout_summary: str = "",
+    intent: str = "general",
+) -> str:
+    if not settings.llm_configured:
+        return _fallback_reply(
+            user_message, profile, extra_system=extra_system, intent=intent
+        )
+
+    messages: list[dict[str, str]] = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {
+            "role": "system",
+            "content": (
+                f"Athlete: {user.display_name}. Profile: {_profile_context(profile)}. "
+                f"{workout_summary} {extra_system}".strip()
+            ),
+        },
+    ]
+    messages.extend(history[-12:])
+    messages.append({"role": "user", "content": user_message})
+
+    try:
+        if settings.ai_provider.lower() == "gemini":
+            return await _call_gemini(messages)
+        return await _call_openai_compatible(messages)
+    except (httpx.HTTPError, KeyError, IndexError) as exc:
+        logger.warning(
+            "LLM request failed (provider=%s): %s",
+            settings.ai_provider,
+            exc,
+        )
+        return _fallback_reply(
+            user_message, profile, extra_system=extra_system, intent=intent
+        )
