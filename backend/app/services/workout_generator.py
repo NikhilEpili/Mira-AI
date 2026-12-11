@@ -17,6 +17,8 @@ _EXERCISE_LIBRARY: dict[str, list[dict[str, Any]]] = {
         {"name": "Dumbbell Row", "sets": 3, "reps": "10-12", "rest_sec": 60, "equipment_any": ["dumbbells"]},
         {"name": "Plank", "sets": 3, "reps": "30-45s", "rest_sec": 45, "equipment_any": ["bodyweight"]},
         {"name": "Glute Bridge", "sets": 3, "reps": "12-15", "rest_sec": 45, "equipment_any": ["bodyweight"]},
+        {"name": "Walking Lunge", "sets": 3, "reps": "10/leg", "rest_sec": 60, "equipment_any": ["bodyweight", "dumbbells"]},
+        {"name": "Dumbbell Shoulder Press", "sets": 3, "reps": "10-12", "rest_sec": 60, "equipment_any": ["dumbbells"]},
     ],
     "metabolic": [
         {"name": "Jumping Jacks", "sets": 3, "reps": "45s", "rest_sec": 30, "equipment_any": ["bodyweight"]},
@@ -24,6 +26,8 @@ _EXERCISE_LIBRARY: dict[str, list[dict[str, Any]]] = {
         {"name": "Mountain Climbers", "sets": 3, "reps": "40s", "rest_sec": 30, "equipment_any": ["bodyweight"]},
         {"name": "Kettlebell Swing", "sets": 4, "reps": "15", "rest_sec": 45, "equipment_any": ["kettlebell", "dumbbells"]},
         {"name": "Burpees", "sets": 3, "reps": "10", "rest_sec": 45, "equipment_any": ["bodyweight"]},
+        {"name": "Battle Rope Waves", "sets": 4, "reps": "30s", "rest_sec": 30, "equipment_any": ["bodyweight"]},
+        {"name": "Box Step-Ups", "sets": 3, "reps": "12/leg", "rest_sec": 45, "equipment_any": ["bodyweight", "bench"]},
     ],
     "hypertrophy": [
         {"name": "Barbell Back Squat", "sets": 4, "reps": "8-10", "rest_sec": 90, "equipment_any": ["barbell", "rack"]},
@@ -31,6 +35,13 @@ _EXERCISE_LIBRARY: dict[str, list[dict[str, Any]]] = {
         {"name": "Romanian Deadlift", "sets": 3, "reps": "10", "rest_sec": 90, "equipment_any": ["barbell", "dumbbells"]},
         {"name": "Lat Pulldown", "sets": 3, "reps": "10-12", "rest_sec": 75, "equipment_any": ["cable machine"]},
         {"name": "Dumbbell Shoulder Press", "sets": 3, "reps": "10-12", "rest_sec": 75, "equipment_any": ["dumbbells"]},
+        {"name": "Barbell Row", "sets": 4, "reps": "8-10", "rest_sec": 90, "equipment_any": ["barbell"]},
+        {"name": "Incline Dumbbell Press", "sets": 3, "reps": "10-12", "rest_sec": 75, "equipment_any": ["dumbbells", "bench"]},
+        {"name": "Leg Press", "sets": 3, "reps": "12-15", "rest_sec": 75, "equipment_any": ["machines"]},
+        {"name": "Walking Lunge", "sets": 3, "reps": "10/leg", "rest_sec": 60, "equipment_any": ["dumbbells", "bodyweight"]},
+        {"name": "Cable Triceps Pushdown", "sets": 3, "reps": "12-15", "rest_sec": 60, "equipment_any": ["cable machine"]},
+        {"name": "Face Pull", "sets": 3, "reps": "15-20", "rest_sec": 60, "equipment_any": ["cable machine"]},
+        {"name": "Dumbbell Curl", "sets": 3, "reps": "10-12", "rest_sec": 60, "equipment_any": ["dumbbells"]},
     ],
     "cardio": [
         {
@@ -43,6 +54,8 @@ _EXERCISE_LIBRARY: dict[str, list[dict[str, Any]]] = {
         {"name": "Cycling", "sets": 1, "reps": "20 min steady", "rest_sec": 0, "equipment_any": ["bike", "machines"]},
         {"name": "Rowing", "sets": 5, "reps": "500m", "rest_sec": 90, "equipment_any": ["rowing machine"]},
         {"name": "Jump Rope", "sets": 5, "reps": "60s", "rest_sec": 30, "equipment_any": ["bodyweight"]},
+        {"name": "Elliptical", "sets": 1, "reps": "25 min moderate", "rest_sec": 0, "equipment_any": ["machines"]},
+        {"name": "Stair Climber", "sets": 1, "reps": "15 min steady", "rest_sec": 0, "equipment_any": ["machines"]},
     ],
     "strength": [
         {"name": "Deadlift", "sets": 5, "reps": "5", "rest_sec": 180, "equipment_any": ["barbell"]},
@@ -50,6 +63,8 @@ _EXERCISE_LIBRARY: dict[str, list[dict[str, Any]]] = {
         {"name": "Front Squat", "sets": 4, "reps": "6", "rest_sec": 120, "equipment_any": ["barbell", "rack"]},
         {"name": "Weighted Pull-Up", "sets": 4, "reps": "5", "rest_sec": 120, "equipment_any": ["pull-up bar"]},
         {"name": "Barbell Row", "sets": 4, "reps": "6", "rest_sec": 120, "equipment_any": ["barbell"]},
+        {"name": "Bench Press", "sets": 5, "reps": "5", "rest_sec": 180, "equipment_any": ["barbell", "bench"]},
+        {"name": "Barbell Back Squat", "sets": 5, "reps": "5", "rest_sec": 180, "equipment_any": ["barbell", "rack"]},
     ],
 }
 
@@ -57,6 +72,109 @@ DAY_LABELS = ["Monday", "Wednesday", "Friday", "Saturday", "Tuesday", "Thursday"
 
 _BEGINNER_EXERCISES_PER_SESSION = 3
 _DEFAULT_EXERCISES_PER_SESSION = 4
+
+# Per focus: days per week -> list of (session title suffix, exercise names in order).
+# Sessions are designed so the same lift does not repeat on consecutive days.
+_SPLIT_TEMPLATES: dict[str, dict[int, list[tuple[str, list[str]]]]] = {
+    "hypertrophy": {
+        1: [
+            ("Full Body", [
+                "Barbell Back Squat",
+                "Bench Press",
+                "Barbell Row",
+                "Romanian Deadlift",
+            ]),
+        ],
+        2: [
+            ("Upper", ["Bench Press", "Barbell Row", "Dumbbell Shoulder Press", "Lat Pulldown"]),
+            ("Lower", ["Barbell Back Squat", "Romanian Deadlift", "Leg Press", "Walking Lunge"]),
+        ],
+        3: [
+            ("Push", ["Bench Press", "Incline Dumbbell Press", "Dumbbell Shoulder Press", "Cable Triceps Pushdown"]),
+            ("Pull", ["Barbell Row", "Lat Pulldown", "Face Pull", "Dumbbell Curl"]),
+            ("Legs", ["Barbell Back Squat", "Romanian Deadlift", "Leg Press", "Walking Lunge"]),
+        ],
+        4: [
+            ("Upper A", ["Bench Press", "Barbell Row", "Dumbbell Shoulder Press", "Cable Triceps Pushdown"]),
+            ("Lower A", ["Barbell Back Squat", "Romanian Deadlift", "Leg Press", "Walking Lunge"]),
+            ("Upper B", ["Incline Dumbbell Press", "Lat Pulldown", "Face Pull", "Dumbbell Curl"]),
+            ("Lower B", ["Barbell Back Squat", "Leg Press", "Walking Lunge", "Romanian Deadlift"]),
+        ],
+        5: [
+            ("Push", ["Bench Press", "Incline Dumbbell Press", "Dumbbell Shoulder Press", "Cable Triceps Pushdown"]),
+            ("Pull", ["Barbell Row", "Lat Pulldown", "Face Pull", "Dumbbell Curl"]),
+            ("Legs", ["Barbell Back Squat", "Romanian Deadlift", "Leg Press", "Walking Lunge"]),
+            ("Upper", ["Incline Dumbbell Press", "Barbell Row", "Lat Pulldown", "Dumbbell Shoulder Press"]),
+            ("Lower", ["Leg Press", "Walking Lunge", "Romanian Deadlift", "Barbell Back Squat"]),
+        ],
+    },
+    "strength": {
+        1: [("Full Body", ["Barbell Back Squat", "Bench Press", "Deadlift", "Overhead Press"])],
+        2: [
+            ("Squat + Press", ["Barbell Back Squat", "Overhead Press", "Front Squat"]),
+            ("Hinge + Pull", ["Deadlift", "Barbell Row", "Weighted Pull-Up"]),
+        ],
+        3: [
+            ("Squat", ["Barbell Back Squat", "Front Squat", "Romanian Deadlift"]),
+            ("Press", ["Bench Press", "Overhead Press", "Barbell Row"]),
+            ("Pull", ["Deadlift", "Weighted Pull-Up", "Barbell Row"]),
+        ],
+        4: [
+            ("Lower A", ["Barbell Back Squat", "Front Squat"]),
+            ("Upper A", ["Bench Press", "Barbell Row"]),
+            ("Lower B", ["Deadlift", "Romanian Deadlift"]),
+            ("Upper B", ["Overhead Press", "Weighted Pull-Up"]),
+        ],
+    },
+    "balanced": {
+        1: [("Full Body", ["Bodyweight Squat", "Push-Up", "Dumbbell Row", "Plank"])],
+        2: [
+            ("Full Body A", ["Bodyweight Squat", "Push-Up", "Dumbbell Row", "Plank"]),
+            ("Full Body B", ["Walking Lunge", "Glute Bridge", "Dumbbell Shoulder Press", "Push-Up"]),
+        ],
+        3: [
+            ("Full Body A", ["Bodyweight Squat", "Push-Up", "Dumbbell Row"]),
+            ("Full Body B", ["Walking Lunge", "Dumbbell Shoulder Press", "Plank"]),
+            ("Full Body C", ["Glute Bridge", "Push-Up", "Dumbbell Row"]),
+        ],
+        4: [
+            ("Full Body A", ["Bodyweight Squat", "Push-Up", "Dumbbell Row", "Plank"]),
+            ("Full Body B", ["Walking Lunge", "Dumbbell Shoulder Press", "Glute Bridge"]),
+            ("Full Body C", ["Bodyweight Squat", "Dumbbell Row", "Push-Up"]),
+            ("Full Body D", ["Walking Lunge", "Plank", "Glute Bridge"]),
+        ],
+    },
+    "metabolic": {
+        1: [("Circuit", ["Goblet Squat", "Mountain Climbers", "Kettlebell Swing", "Burpees"])],
+        2: [
+            ("Circuit A", ["Jumping Jacks", "Goblet Squat", "Burpees", "Mountain Climbers"]),
+            ("Circuit B", ["Kettlebell Swing", "Box Step-Ups", "Battle Rope Waves", "Jumping Jacks"]),
+        ],
+        3: [
+            ("Circuit A", ["Goblet Squat", "Mountain Climbers", "Kettlebell Swing"]),
+            ("Circuit B", ["Burpees", "Box Step-Ups", "Jumping Jacks"]),
+            ("Circuit C", ["Battle Rope Waves", "Goblet Squat", "Kettlebell Swing"]),
+        ],
+    },
+    "cardio": {
+        1: [("Cardio", ["Cycling"])],
+        2: [
+            ("Intervals", ["Treadmill Intervals", "Rowing"]),
+            ("Steady State", ["Cycling", "Elliptical"]),
+        ],
+        3: [
+            ("Intervals", ["Treadmill Intervals"]),
+            ("Endurance", ["Cycling"]),
+            ("Mixed", ["Rowing", "Jump Rope"]),
+        ],
+        4: [
+            ("Run", ["Treadmill Intervals"]),
+            ("Bike", ["Cycling"]),
+            ("Row", ["Rowing"]),
+            ("Conditioning", ["Jump Rope", "Stair Climber"]),
+        ],
+    },
+}
 
 
 def _token_matches_equipment(token: str, available: set[str]) -> bool:
@@ -87,34 +205,103 @@ def _filter_exercises_for_profile(
     filtered = [ex for ex in exercises if _exercise_usable(ex, available, gym_access=gym_access)]
     if filtered:
         return filtered
-    # Fallback: bodyweight-only so home users without gear still get a plan
     bodyweight = [ex for ex in exercises if "bodyweight" in (ex.get("equipment_any") or [])]
     return bodyweight or exercises[:_BEGINNER_EXERCISES_PER_SESSION]
 
 
-def _session_exercise_count(fitness_level: str, pool_size: int) -> int:
+def _session_exercise_count(fitness_level: str, template_len: int) -> int:
     if fitness_level == "beginner":
-        return min(_BEGINNER_EXERCISES_PER_SESSION, pool_size)
-    return min(_DEFAULT_EXERCISES_PER_SESSION, pool_size)
+        return min(_BEGINNER_EXERCISES_PER_SESSION, template_len)
+    return min(_DEFAULT_EXERCISES_PER_SESSION, template_len)
 
 
-def _pick_session_exercises(pool: list[dict[str, Any]], session_index: int, count: int) -> list[dict[str, Any]]:
-    if not pool or count <= 0:
-        return []
-    stride = max(1, len(pool) // max(count, 1))
-    start = (session_index * stride) % len(pool)
+def _index_by_name(pool: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    return {ex["name"]: ex for ex in pool}
+
+
+def _materialize_session(
+    names: list[str],
+    pool: list[dict[str, Any]],
+    max_count: int,
+) -> list[dict[str, Any]]:
+    by_name = _index_by_name(pool)
     picked: list[dict[str, Any]] = []
-    for j in range(count):
-        ex = pool[(start + j) % len(pool)]
-        if not picked or picked[-1]["name"] != ex["name"]:
-            picked.append(dict(ex))
-    while len(picked) < count and len(pool) > len(picked):
+    used: set[str] = set()
+    for name in names:
+        if len(picked) >= max_count:
+            break
+        ex = by_name.get(name)
+        if ex is None or name in used:
+            continue
+        picked.append(dict(ex))
+        used.add(name)
+    if len(picked) < max_count:
         for ex in pool:
-            if ex["name"] not in {p["name"] for p in picked}:
+            if len(picked) >= max_count:
+                break
+            if ex["name"] not in used:
                 picked.append(dict(ex))
-                if len(picked) >= count:
-                    break
+                used.add(ex["name"])
     return picked
+
+
+def _split_for_days(focus: str, days: int) -> list[tuple[str, list[str]]]:
+    focus_splits = _SPLIT_TEMPLATES.get(focus, {})
+    if days in focus_splits:
+        return focus_splits[days]
+    if focus_splits:
+        nearest = min(focus_splits.keys(), key=lambda d: abs(d - days))
+        base = focus_splits[nearest]
+        if days <= len(base):
+            return base[:days]
+        extra: list[tuple[str, list[str]]] = []
+        for i in range(days - len(base)):
+            src = base[i % len(base)]
+            extra.append((f"{src[0]} (variant {i + 2})", list(src[1])))
+        return [*base, *extra]
+    return []
+
+
+def _disjoint_fallback_sessions(
+    pool: list[dict[str, Any]],
+    days: int,
+    per_session: int,
+) -> list[tuple[str, list[dict[str, Any]]]]:
+    """Last resort: partition the pool so sessions share as few lifts as possible."""
+    sessions: list[tuple[str, list[dict[str, Any]]]] = []
+    offset = 0
+    for i in range(days):
+        day = DAY_LABELS[i % len(DAY_LABELS)]
+        chunk: list[dict[str, Any]] = []
+        attempts = 0
+        while len(chunk) < per_session and attempts < len(pool) * 2:
+            ex = dict(pool[offset % len(pool)])
+            if not any(c["name"] == ex["name"] for c in chunk):
+                chunk.append(ex)
+            offset += 1
+            attempts += 1
+        sessions.append((f"{day} — Session {i + 1}", chunk))
+    return sessions
+
+
+def _build_sessions(
+    focus: str,
+    pool: list[dict[str, Any]],
+    days: int,
+    fitness_level: str,
+) -> list[tuple[str, list[dict[str, Any]]]]:
+    templates = _split_for_days(focus, days)
+    if not templates:
+        per_session = _session_exercise_count(fitness_level, len(pool))
+        return _disjoint_fallback_sessions(pool, days, per_session)
+
+    sessions: list[tuple[str, list[dict[str, Any]]]] = []
+    for i, (suffix, names) in enumerate(templates[:days]):
+        day = DAY_LABELS[i % len(DAY_LABELS)]
+        count = _session_exercise_count(fitness_level, len(names))
+        exercises = _materialize_session(names, pool, count)
+        sessions.append((f"{day} — {suffix}", exercises))
+    return sessions
 
 
 def build_plan_payload(
@@ -140,10 +327,5 @@ def build_plan_payload(
         "primary_goal": primary_goal,
         "training_environment": training_environment,
     }
-    per_session = _session_exercise_count(fitness_level, len(pool))
-    sessions: list[tuple[str, list[dict[str, Any]]]] = []
-    for i in range(days):
-        day = DAY_LABELS[i % len(DAY_LABELS)]
-        variant = _pick_session_exercises(pool, i, per_session)
-        sessions.append((f"{day} — Session {i + 1}", variant))
+    sessions = _build_sessions(focus, pool, days, fitness_level)
     return title, description, focus, schedule, sessions
