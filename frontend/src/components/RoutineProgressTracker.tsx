@@ -37,9 +37,11 @@ function anomalyLabel(flag: string): string {
 export function RoutineProgressTracker({
   plan,
   onPlanChange,
+  initialSessionId,
 }: {
   plan: WorkoutPlan | null;
   onPlanChange?: (plan: WorkoutPlan | null) => void;
+  initialSessionId?: number | null;
 }) {
   const [logs, setLogs] = useState<RoutineProgressLog[]>([]);
   const [sessionId, setSessionId] = useState<number | "">("");
@@ -73,6 +75,17 @@ export function RoutineProgressTracker({
     setPerformedOn(new Date().toISOString().slice(0, 10));
     void load().catch((err: Error) => setError(err.message));
   }, [load]);
+
+  useEffect(() => {
+    if (initialSessionId == null || !plan) return;
+    const match = plan.sessions.find((s) => s.id === initialSessionId);
+    if (!match) return;
+    setSessionId(initialSessionId);
+    if (match.scheduled_on) {
+      setPerformedOn(match.scheduled_on);
+    }
+    document.getElementById("routine-progress")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [initialSessionId, plan]);
 
   useEffect(() => {
     if (!selectedSession) return;
@@ -208,15 +221,16 @@ export function RoutineProgressTracker({
   }
 
   return (
-    <section className="mt-8 space-y-6">
+    <section id="routine-progress" className="mt-8 space-y-6 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-6">
       <div>
-        <h2 className="text-xl font-medium">Routine progress</h2>
-        <p className="mt-1 text-sm text-zinc-400">
-          Pick a trainer-assigned session, record what you actually did, and edit anytime. Your trainer sees these logs.
+        <h2 className="text-xl font-semibold text-emerald-100">Track trainer workout</h2>
+        <p className="mt-1 text-sm text-zinc-300">
+          Choose a session from your trainer&apos;s plan, log sets/reps/weight, and save. You can edit later — your trainer
+          sees what you logged.
         </p>
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-6">
+      <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-white/10 bg-black/30 p-6">
         <div className="grid gap-4 md:grid-cols-3">
           <label className="text-sm md:col-span-2">
             <span className="text-zinc-400">Routine</span>

@@ -1,10 +1,16 @@
 "use client";
 
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch, WorkoutPlan, WorkoutSession } from "@/lib/api";
 import { getToken } from "@/lib/auth-storage";
+import { clientPath } from "@/lib/routes";
 
 export default function ClientWorkoutsPage() {
+  const params = useParams();
+  const publicId = typeof params.publicId === "string" ? params.publicId : "";
+
   const [plan, setPlan] = useState<WorkoutPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -74,7 +80,8 @@ export default function ClientWorkoutsPage() {
     <div className="scroll-main safe-px safe-pb p-4 md:p-8">
       <h1 className="text-3xl font-semibold">Workouts</h1>
       <p className="mt-2 text-zinc-400">
-        Upcoming and skipped sessions live here. Completed workouts move to Progress.
+        Trainer-assigned sessions appear here. Use <strong className="text-zinc-200">Track in Progress</strong> to log
+        sets, reps, and weight for each routine.
       </p>
       {error ? <p className="mt-4 text-rose-400">{error}</p> : null}
       {!plan ? (
@@ -84,6 +91,7 @@ export default function ClientWorkoutsPage() {
       ) : (
         <PlanSessions
           plan={plan}
+          publicId={publicId}
           busyId={busyId}
           skipId={skipId}
           skipReason={skipReason}
@@ -99,6 +107,7 @@ export default function ClientWorkoutsPage() {
 
 function SessionCard({
   session,
+  publicId,
   busyId,
   skipId,
   skipReason,
@@ -108,6 +117,7 @@ function SessionCard({
   onSkip,
 }: {
   session: WorkoutSession;
+  publicId: string;
   busyId: number | null;
   skipId: number | null;
   skipReason: string;
@@ -145,13 +155,21 @@ function SessionCard({
       {session.status === "pending" ? (
         <>
           <div className="mt-4 flex flex-wrap gap-2">
+            {publicId ? (
+              <Link
+                href={`${clientPath(publicId, "progress")}?session=${session.id}`}
+                className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-medium text-black"
+              >
+                Track in Progress
+              </Link>
+            ) : null}
             <button
               type="button"
               disabled={busyId === session.id}
               onClick={() => onComplete(session.id)}
-              className="rounded-xl bg-lime-400 px-4 py-2 text-sm font-medium text-black disabled:opacity-50"
+              className="rounded-xl border border-lime-400/40 px-4 py-2 text-sm font-medium text-lime-200 disabled:opacity-50"
             >
-              {busyId === session.id ? "Saving…" : "Mark complete"}
+              {busyId === session.id ? "Saving…" : "Quick complete"}
             </button>
             <button
               type="button"
@@ -202,6 +220,7 @@ function planSummaryOnly(description: string): string {
 
 function PlanSessions({
   plan,
+  publicId,
   busyId,
   skipId,
   skipReason,
@@ -211,6 +230,7 @@ function PlanSessions({
   onSkip,
 }: {
   plan: WorkoutPlan;
+  publicId: string;
   busyId: number | null;
   skipId: number | null;
   skipReason: string;
@@ -244,6 +264,7 @@ function PlanSessions({
           <SessionCard
             key={session.id}
             session={session}
+            publicId={publicId}
             busyId={busyId}
             skipId={skipId}
             skipReason={skipReason}
