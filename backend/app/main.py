@@ -44,9 +44,15 @@ app.include_router(progress.router, prefix="/api/v1")
 @app.get("/health")
 async def health() -> dict[str, str]:
     llm_status = "configured" if settings.llm_configured else "demo"
+    backends: list[str] = []
+    if settings.has_gemini:
+        backends.append("gemini")
+    if settings.has_openai_compatible:
+        backends.append("openai_compatible")
     return {
         "status": "ok",
         "service": "mira-api",
         "llm": llm_status,
         "ai_provider": settings.ai_provider,
+        "llm_backends": ",".join(backends) if backends else "demo_only",
     }

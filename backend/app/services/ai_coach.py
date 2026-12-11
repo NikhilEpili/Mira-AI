@@ -210,20 +210,22 @@ async def generate_coach_reply(
     messages.extend(history[-12:])
     messages.append({"role": "user", "content": user_message})
 
-    try:
-        if settings.ai_provider.lower() == "gemini":
+    if settings.has_gemini:
+        try:
             return await _call_gemini(messages)
-        return await _call_openai_compatible(messages)
-    except (httpx.HTTPError, KeyError, IndexError) as exc:
-        logger.warning(
-            "LLM request failed (provider=%s): %s",
-            settings.ai_provider,
-            exc,
-        )
-        return _fallback_reply(
-            user_message,
-            profile,
-            extra_system=extra_system,
-            assigned_program=assigned_program,
-            intent=intent,
-        )
+        except (httpx.HTTPError, KeyError, IndexError) as exc:
+            logger.warning("Gemini request failed, trying next provider: %s", exc)
+
+    if settings.has_openai_compatible:
+        try:
+            return await _call_openai_compatible(messages)
+        except (httpx.HTTPError, KeyError, IndexError) as exc:
+            logger.warning("OpenAI-compatible request failed: %s", exc)
+
+    return _fallback_reply(
+        user_message,
+        profile,
+        extra_system=extra_system,
+        assigned_program=assigned_program,
+        intent=intent,
+    )

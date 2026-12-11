@@ -53,13 +53,20 @@ class Settings(BaseSettings):
         return 120.0 if self.ai_provider.lower() == "ollama" else 45.0
 
     @property
+    def has_gemini(self) -> bool:
+        return bool(self.gemini_api_key)
+
+    @property
+    def has_openai_compatible(self) -> bool:
+        key = self.openai_api_key or ""
+        return bool(key) and key != "ollama"
+
+    @property
     def llm_configured(self) -> bool:
         provider = self.ai_provider.lower()
-        if provider == "gemini":
-            return bool(self.gemini_api_key)
         if provider == "ollama":
             return True
-        return bool(self.openai_api_key)
+        return self.has_gemini or self.has_openai_compatible
 
 
 settings = Settings()
