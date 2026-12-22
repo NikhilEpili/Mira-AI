@@ -23,4 +23,4 @@ Set `TRUST_PROXY_HEADERS=true` only when the app sits behind a reverse proxy tha
 - Refresh CSRF: `X-Mira-CSRF` must match the `csrf` claim inside the HttpOnly refresh JWT (browser stores CSRF in `sessionStorage` for reloads)
 - Production can disable open trainer registration (`ALLOW_TRAINER_REGISTRATION=false`)
 
-See `LLM_CONTEXT.md` and `PRIVACY.md` for the full control list and residual limits.
+See `PRIVACY.md` for data-handling controls and residual limits.
