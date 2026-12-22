@@ -10,3 +10,5 @@ out/
 *.log
 .DS_Store
 .neon
+agent-tools/
+backend/tests/_pytest.db

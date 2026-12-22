@@ -14,6 +14,7 @@ from app.schemas.trainer import (
     ClientDetailResponse,
     ClientSummary,
     CreateClientRequest,
+    InviteCodeResponse,
     ModificationRequestResponse,
     ResolveModificationRequest,
     TrainerDashboardStats,
@@ -29,7 +30,7 @@ from app.schemas.workout_generation import (
 from app.services.workout_engine.catalog import load_catalog_from_db
 from app.services.workout_engine.substitutions import substitute_exercise
 from app.services.workout_plan_builder import build_plan_for_profile, resolve_generation_config
-from app.security import hash_password
+from app.security import hash_password, new_invite_code
 from app.services.equipment import normalize_equipment
 from app.services.trainer_plans import (
     create_draft_plan,
@@ -62,6 +63,7 @@ async def trainer_dashboard(
             active_clients=0,
             workouts_completed_this_week=0,
             pending_modification_requests=0,
+            invite_code=trainer.invite_code,
         )
 
     week_start = _week_start()
@@ -97,7 +99,19 @@ async def trainer_dashboard(
         active_clients=active_clients,
         workouts_completed_this_week=completed_week,
         pending_modification_requests=int(pending_mods.scalar() or 0),
+        invite_code=trainer.invite_code,
     )
+
+
+@router.post("/invite-code/rotate", response_model=InviteCodeResponse)
+async def rotate_invite_code(
+    trainer: User = Depends(get_trainer_user),
+    db: AsyncSession = Depends(get_db),
+) -> InviteCodeResponse:
+    trainer.invite_code = new_invite_code()
+    await db.commit()
+    await db.refresh(trainer)
+    return InviteCodeResponse(invite_code=trainer.invite_code)
 
 
 @router.get("/clients", response_model=list[ClientSummary])
@@ -159,6 +173,7 @@ async def create_client(
         display_name=body.display_name.strip(),
         role=ROLE_CLIENT,
         trainer_id=trainer.id,
+        must_change_password=True,
     )
     db.add(client)
     await db.commit()

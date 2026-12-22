@@ -28,6 +28,9 @@ function AuthPageContent() {
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [trainerEmail, setTrainerEmail] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
+  const [pendingToken, setPendingToken] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -56,9 +59,9 @@ function AuthPageContent() {
 
   const subtitle =
     mode === "register" && role === "client"
-      ? "Use your coach's email so they appear on your account. You'll set up your profile next, then chat with Mira."
+      ? "Use your coach's email and invite code. You'll set up your profile next, then chat with Mira."
       : mode === "register" && role === "trainer"
-        ? "Create your coach account first, then invite clients with your login email."
+        ? "Create your coach account first, then share your invite code with clients."
         : role === "trainer"
           ? "Manage clients, plans, and modification requests."
           : "Continue to Mira AI chat and your training plan.";
@@ -69,7 +72,7 @@ function AuthPageContent() {
     setError(null);
     try {
       if (mode === "register") {
-        const res = await apiFetch<{ access_token: string }>("/api/v1/auth/register", {
+        const res = await apiFetch<{ access_token: string; csrf_token: string }>("/api/v1/auth/register", {
           method: "POST",
           body: {
             email,
@@ -77,6 +80,7 @@ function AuthPageContent() {
             display_name: displayName,
             role,
             trainer_email: role === "client" ? trainerEmail : null,
+            invite_code: role === "client" ? inviteCode : null,
           },
         });
         const me = await apiFetch<User>("/api/v1/auth/me", { token: res.access_token });
@@ -84,15 +88,24 @@ function AuthPageContent() {
           setError("Registration succeeded but role mismatch. Contact support.");
           return;
         }
-        setSession(res.access_token, me.display_name, me.role, me.public_id);
+        setSession(res.access_token, me.display_name, me.role, me.public_id, res.csrf_token);
         router.push(me.role === "trainer" ? trainerPath(me.public_id) : clientPath(me.public_id, "onboarding"));
         return;
       }
 
-      const res = await apiFetch<{ access_token: string }>("/api/v1/auth/login", {
-        method: "POST",
-        body: { email, password },
-      });
+      const res = await apiFetch<{ access_token: string; must_change_password?: boolean; csrf_token: string }>(
+        "/api/v1/auth/login",
+        {
+          method: "POST",
+          body: { email, password },
+        },
+      );
+      if (res.must_change_password) {
+        setPendingToken(res.access_token);
+        setSession(res.access_token, email, role, undefined, res.csrf_token);
+        setError(null);
+        return;
+      }
       const me = await apiFetch<User>("/api/v1/auth/me", { token: res.access_token });
       if (me.role !== role) {
         const actual = me.role === "trainer" ? "trainer" : "client";
@@ -101,10 +114,15 @@ function AuthPageContent() {
         );
         return;
       }
-      setSession(res.access_token, me.display_name, me.role, me.public_id);
+      setSession(res.access_token, me.display_name, me.role, me.public_id, res.csrf_token);
       router.push(me.role === "trainer" ? trainerPath(me.public_id) : clientPath(me.public_id));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      const message = err instanceof Error ? err.message : "Something went wrong";
+      setError(
+        message.includes("trainer_registration_closed")
+          ? "Trainer registration is closed on this environment. Contact the MIRA team for access."
+          : message,
+      );
     } finally {
       setLoading(false);
     }
@@ -160,6 +178,51 @@ function AuthPageContent() {
           />
         </div>
 
+        {pendingToken ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void (async () => {
+                setLoading(true);
+                setError(null);
+                try {
+                  const changed = await apiFetch<{ access_token: string; csrf_token: string }>("/api/v1/auth/change-password", {
+                    method: "POST",
+                    token: pendingToken,
+                    body: { current_password: password, new_password: newPassword },
+                  });
+                  const me = await apiFetch<User>("/api/v1/auth/me", { token: changed.access_token });
+                  setSession(changed.access_token, me.display_name, me.role, me.public_id, changed.csrf_token);
+                  router.push(me.role === "trainer" ? trainerPath(me.public_id) : clientPath(me.public_id));
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "Could not update password");
+                } finally {
+                  setLoading(false);
+                }
+              })();
+            }}
+            className="mt-8 space-y-4 rounded-2xl border border-white/10 bg-white/[0.03] p-6"
+          >
+            <p className="text-sm text-zinc-400">Set a new password before continuing.</p>
+            <input
+              required
+              type="password"
+              minLength={10}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="New password"
+              className="field-input mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 outline-none ring-emerald-500/40 focus:ring-2"
+            />
+            {error ? <p className="text-sm text-rose-400">{error}</p> : null}
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full rounded-xl bg-emerald-500 py-2.5 font-semibold text-black hover:bg-emerald-400 disabled:opacity-60"
+            >
+              Update password
+            </button>
+          </form>
+        ) : (
         <form onSubmit={onSubmit} className="mt-8 space-y-4 rounded-2xl border border-white/10 bg-white/[0.03] p-6">
           {mode === "register" ? (
             <>
@@ -187,6 +250,18 @@ function AuthPageContent() {
                   <span className="mt-1 block text-xs text-zinc-500">Must match an existing trainer account.</span>
                 </label>
               ) : null}
+              {role === "client" ? (
+                <label className="block text-sm">
+                  <span className="text-zinc-400">Trainer invite code</span>
+                  <input
+                    required
+                    value={inviteCode}
+                    onChange={(e) => setInviteCode(e.target.value)}
+                    placeholder="Invite code from your trainer"
+                    className="field-input mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 outline-none ring-emerald-500/40 focus:ring-2"
+                  />
+                </label>
+              ) : null}
             </>
           ) : null}
           <label className="block text-sm">
@@ -204,7 +279,7 @@ function AuthPageContent() {
             <input
               required
               type="password"
-              minLength={8}
+              minLength={mode === "register" ? 10 : 1}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="field-input mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 outline-none ring-emerald-500/40 focus:ring-2"
@@ -223,6 +298,7 @@ function AuthPageContent() {
                 : `Create ${role} account`}
           </button>
         </form>
+        )}
 
         <p className="mt-6 text-center text-xs text-zinc-600">
           {role === "client" && mode === "register"

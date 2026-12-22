@@ -1,6 +1,6 @@
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class FitnessProfileUpsert(BaseModel):
@@ -17,14 +17,27 @@ class FitnessProfileUpsert(BaseModel):
         default="gym",
         pattern="^(gym|home|bodyweight|calisthenics)$",
     )
-    equipment_available: list[str] = Field(default_factory=list)
+    equipment_available: list[str] = Field(default_factory=list, max_length=40)
     diet_type: str = Field(
         default="non_vegetarian",
         pattern="^(vegetarian|vegan|eggetarian|non_vegetarian)$",
     )
-    allergies: str | None = None
-    food_exclusions: str | None = None
-    injuries_notes: str | None = None
+    allergies: str | None = Field(default=None, max_length=500)
+    food_exclusions: str | None = Field(default=None, max_length=500)
+    injuries_notes: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("equipment_available")
+    @classmethod
+    def cap_equipment_items(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for item in value:
+            text = item.strip()
+            if not text:
+                continue
+            if len(text) > 64:
+                raise ValueError("equipment item too long")
+            cleaned.append(text)
+        return cleaned
 
 
 class FitnessProfileResponse(FitnessProfileUpsert):

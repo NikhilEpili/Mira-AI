@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
+import { logoutSession } from "@/lib/api";
 import { clearSession, getDisplayName } from "@/lib/auth-storage";
 import { MiraLogo } from "@/components/MiraLogo";
 import { clientPath } from "@/lib/routes";
@@ -31,8 +32,10 @@ export function MiraChatLayout({ children }: { children: React.ReactNode }) {
   const onChat = pathname === base;
 
   function logout() {
-    clearSession();
-    router.push("/");
+    void logoutSession().finally(() => {
+      clearSession();
+      router.push("/");
+    });
   }
 
   return (

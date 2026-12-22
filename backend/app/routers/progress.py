@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.deps import get_current_user
+from app.deps import get_active_user
 from app.models.fitness import CoachMessage, ProgressEntry, WorkoutPlan, WorkoutSession
 from app.models.user import User
 from app.schemas.progress import DashboardStats, ProgressEntryCreate, ProgressEntryResponse
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/progress", tags=["progress"])
 
 @router.get("", response_model=list[ProgressEntryResponse])
 async def list_progress(
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
 ) -> list[ProgressEntry]:
     result = await db.execute(
@@ -30,7 +30,7 @@ async def list_progress(
 @router.post("", response_model=ProgressEntryResponse, status_code=201)
 async def add_progress(
     body: ProgressEntryCreate,
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
 ) -> ProgressEntry:
     entry = ProgressEntry(user_id=user.id, **body.model_dump())
@@ -42,7 +42,7 @@ async def add_progress(
 
 @router.get("/dashboard", response_model=DashboardStats)
 async def dashboard_stats(
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_active_user),
     db: AsyncSession = Depends(get_db),
 ) -> DashboardStats:
     plan_result = await db.execute(

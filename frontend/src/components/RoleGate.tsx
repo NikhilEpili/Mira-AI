@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { homePathForUser } from "@/lib/routes";
 import { refreshSessionFromApi } from "@/lib/session";
-import { getToken } from "@/lib/auth-storage";
 
 export function RoleGate({
   children,
@@ -20,13 +19,12 @@ export function RoleGate({
     let cancelled = false;
 
     async function verify() {
-      const token = getToken();
-      if (!token) {
-        router.replace("/auth");
-        return;
-      }
       try {
         const me = await refreshSessionFromApi();
+        if (!me) {
+          router.replace("/auth");
+          return;
+        }
         if (cancelled || !me) return;
         if (me.role !== role) {
           router.replace(homePathForUser(me.role, me.public_id));

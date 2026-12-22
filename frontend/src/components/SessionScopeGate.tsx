@@ -4,7 +4,6 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { homePathForUser, isPublicId } from "@/lib/routes";
 import { refreshSessionFromApi } from "@/lib/session";
-import { getToken } from "@/lib/auth-storage";
 
 type Role = "trainer" | "client";
 
@@ -24,14 +23,13 @@ export function SessionScopeGate({
     let cancelled = false;
 
     async function verify() {
-      const token = getToken();
-      if (!token) {
-        router.replace("/auth");
-        return;
-      }
       try {
         const me = await refreshSessionFromApi();
-        if (cancelled || !me) return;
+        if (cancelled) return;
+        if (!me) {
+          router.replace("/auth");
+          return;
+        }
 
         if (me.role !== role) {
           router.replace(homePathForUser(me.role, me.public_id));

@@ -49,7 +49,11 @@ async def complete_session(
     result = await db.execute(
         select(WorkoutSession)
         .join(WorkoutPlan)
-        .where(WorkoutSession.id == session_id, WorkoutPlan.user_id == user.id)
+        .where(
+            WorkoutSession.id == session_id,
+            WorkoutPlan.user_id == user.id,
+            WorkoutPlan.is_published.is_(True),
+        )
     )
     session = result.scalar_one_or_none()
     if session is None:
@@ -78,7 +82,11 @@ async def skip_workout_session(
     result = await db.execute(
         select(WorkoutSession)
         .join(WorkoutPlan)
-        .where(WorkoutSession.id == session_id, WorkoutPlan.user_id == user.id)
+        .where(
+            WorkoutSession.id == session_id,
+            WorkoutPlan.user_id == user.id,
+            WorkoutPlan.is_published.is_(True),
+        )
     )
     session = result.scalar_one_or_none()
     if session is None:

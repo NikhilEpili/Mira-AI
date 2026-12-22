@@ -29,7 +29,11 @@ async def _session_for_client(db: AsyncSession, session_id: int, user_id: int) -
     result = await db.execute(
         select(WorkoutSession)
         .join(WorkoutPlan)
-        .where(WorkoutSession.id == session_id, WorkoutPlan.user_id == user_id)
+        .where(
+            WorkoutSession.id == session_id,
+            WorkoutPlan.user_id == user_id,
+            WorkoutPlan.is_published.is_(True),
+        )
         .options(selectinload(WorkoutSession.plan))
     )
     session = result.scalar_one_or_none()

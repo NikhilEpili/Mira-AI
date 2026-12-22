@@ -7,7 +7,6 @@ services:
   - type: web
     name: mira-api
     runtime: python
-    region: oregon
     plan: free
     rootDir: backend
     buildCommand: pip install -r requirements.txt
@@ -17,18 +16,24 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.11.11"
+      - key: ENVIRONMENT
+        value: production
       - key: SECRET_KEY
         generateValue: true
+      - key: CHAT_ENCRYPTION_KEY
+        generateValue: true
       - key: CORS_ORIGINS
-        value: https://mira-orpin-pi.vercel.app,https://mira-nikhilepilis-projects.vercel.app,http://localhost:3000
+        value: https://mira-orpin-pi.vercel.app,https://mira-nikhilepilis-projects.vercel.app
       - key: SEED_DEMO_DATA
+        value: "false"
+      - key: ALLOW_TRAINER_REGISTRATION
+        value: "false"
+      - key: TRUST_PROXY_HEADERS
         value: "true"
-      # Without OPENAI_API_KEY, chat falls back to built-in demo responses.
       - key: AI_PROVIDER
         value: openai
       - key: OPENAI_API_KEY
         sync: false
-      # Groq: set OPENAI_BASE_URL=https://api.groq.com/openai/v1 and OPENAI_MODEL=openai/gpt-oss-20b
       - key: OPENAI_BASE_URL
         sync: false
       - key: OPENAI_MODEL

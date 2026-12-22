@@ -49,15 +49,15 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Demo credentials
 
-Seeded automatically when the database is empty (`SEED_DEMO_DATA=true`):
+Local-only seed when the database is empty (`SEED_DEMO_DATA=true` and `ENVIRONMENT` is not production):
 
 | Role | Email | Password |
 |------|--------|----------|
-| Trainer | `trainer@mira.demo` | `Mira123!` |
-| Client | `alex@mira.demo` | `Mira123!` |
-| Client | `sarah@mira.demo` | `Mira123!` |
+| Trainer | `trainer@mira.demo` | `MiraDemo123!` |
+| Client | `alex@mira.demo` | `MiraDemo123!` |
+| Client | `sarah@mira.demo` | `MiraDemo123!` |
 
-Alex: gym / muscle gain / non-veg. Sarah: home / weight loss / vegetarian.
+Alex: gym / muscle gain / non-veg. Sarah: home / weight loss / vegetarian. Production deploys refuse demo seeding. Client self-registration requires the trainer email **and** invite code shown on the trainer dashboard.
 
 ## API overview
 
@@ -77,12 +77,15 @@ All routes are under `/api/v1`:
 
 | Variable | Purpose |
 |----------|---------|
-| `SECRET_KEY` | JWT signing |
+| `ENVIRONMENT` | `development` or `production` |
+| `SECRET_KEY` | JWT signing; production requires a unique value of at least 32 characters |
+| `CHAT_ENCRYPTION_KEY` | AES-256-GCM key material for chat at rest; required in production |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./mira.db` or `postgresql+asyncpg://...` |
 | `AI_PROVIDER` | `ollama` (free local), `openai`, or `gemini` |
 | `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | Local Ollama OpenAI-compatible API (default `http://127.0.0.1:11434/v1`, `llama3.2`) |
 | `OPENAI_API_KEY` / `GEMINI_API_KEY` | Paid/cloud LLM keys when using those providers |
-| `SEED_DEMO_DATA` | `true` to seed demo users on empty DB |
+| `SEED_DEMO_DATA` | Local demo users only; production startup fails if this is true |
+| `TRUST_PROXY_HEADERS` | Set `true` only behind a trusted reverse proxy |
 | `NEXT_PUBLIC_API_URL` | Frontend → API base (default `http://localhost:8000`) |
 
 ### Free local AI with Ollama

@@ -1,4 +1,11 @@
+import { clearSession, getCsrfToken, getToken, setSession } from "@/lib/auth-storage";
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+function csrfHeaders(): Record<string, string> {
+  const csrf = getCsrfToken();
+  return csrf ? { "X-Mira-CSRF": csrf } : {};
+}
 
 export class ApiError extends Error {
   constructor(
@@ -16,18 +23,80 @@ type RequestOptions = {
   token?: string | null;
 };
 
-export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function parseError(response: Response): Promise<string> {
+  let detail = response.statusText;
+  try {
+    const data = (await response.json()) as { detail?: string | Array<{ msg?: string }> };
+    if (typeof data.detail === "string") detail = data.detail;
+  } catch {
+    /* ignore */
+  }
+  return detail;
+}
+
+async function refreshAccessToken(): Promise<string | null> {
+  const response = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json", ...csrfHeaders() },
+  });
+  if (!response.ok) return null;
+  const data = (await response.json()) as { access_token: string; csrf_token: string };
+  const meResponse = await fetch(`${API_BASE}/api/v1/auth/me`, {
+    credentials: "include",
+    headers: { Authorization: `Bearer ${data.access_token}` },
+  });
+  if (!meResponse.ok) return data.access_token;
+  const me = (await meResponse.json()) as User;
+  setSession(data.access_token, me.display_name, me.role, me.public_id, data.csrf_token);
+  return data.access_token;
+}
+
+export async function logoutSession(): Promise<void> {
+  try {
+    await fetch(`${API_BASE}/api/v1/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...csrfHeaders() },
+    });
+  } catch {
+    /* ignore network errors on logout */
+  } finally {
+    clearSession();
+  }
+}
+
+export async function restoreSession(): Promise<string | null> {
+  const existing = getToken();
+  if (existing) return existing;
+  try {
+    return await refreshAccessToken();
+  } catch {
+    return null;
+  }
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestOptions = {},
+  retried = false,
+): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
-  if (options.token) {
-    headers.Authorization = `Bearer ${options.token}`;
+  const token = options.token ?? getToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  if (path.startsWith("/api/v1/auth/")) {
+    Object.assign(headers, csrfHeaders());
   }
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       method: options.method ?? "GET",
       headers,
+      credentials: "include",
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
   } catch {
@@ -36,15 +105,19 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
       0,
     );
   }
-  if (!response.ok) {
-    let detail = response.statusText;
-    try {
-      const data = (await response.json()) as { detail?: string };
-      if (data.detail) detail = typeof data.detail === "string" ? data.detail : response.statusText;
-    } catch {
-      /* ignore */
+  if (
+    response.status === 401 &&
+    !retried &&
+    path !== "/api/v1/auth/refresh" &&
+    path !== "/api/v1/auth/login"
+  ) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      return apiFetch<T>(path, { ...options, token: refreshed }, true);
     }
-    throw new ApiError(detail, response.status);
+  }
+  if (!response.ok) {
+    throw new ApiError(await parseError(response), response.status);
   }
   if (response.status === 204) {
     return undefined as T;
@@ -59,6 +132,9 @@ export type User = {
   display_name: string;
   role: string;
   trainer_id: number | null;
+  invite_code?: string | null;
+  must_change_password?: boolean;
+  llm_data_consent_at?: string | null;
 };
 
 export type FitnessProfile = {
@@ -138,6 +214,7 @@ export type TrainerDashboardStats = {
   active_clients: number;
   workouts_completed_this_week: number;
   pending_modification_requests: number;
+  invite_code?: string | null;
 };
 
 export type ClientSummary = {

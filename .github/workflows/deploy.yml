@@ -6,8 +6,25 @@ on:
   workflow_dispatch:
 
 jobs:
+  test:
+    name: Backend tests (gate)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run pytest
+        run: python -m pytest tests -q
+
   render-api:
     name: Trigger Render API deploy
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Deploy mira-api via hook
@@ -22,6 +39,7 @@ jobs:
 
   vercel-frontend:
     name: Trigger Vercel frontend deploy
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Deploy mira frontend via hook

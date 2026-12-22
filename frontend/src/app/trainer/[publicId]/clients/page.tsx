@@ -16,6 +16,7 @@ export default function TrainerClientsPage() {
   const [showForm, setShowForm] = useState(false);
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
@@ -44,10 +45,11 @@ export default function TrainerClientsPage() {
       await apiFetch<ClientSummary>("/api/v1/trainer/clients", {
         method: "POST",
         token,
-        body: { email, display_name: displayName, password: "Mira123!" },
+        body: { email, display_name: displayName, password },
       });
       setEmail("");
       setDisplayName("");
+      setPassword("");
       setShowForm(false);
       await load();
     } catch (err) {
@@ -73,7 +75,7 @@ export default function TrainerClientsPage() {
         </button>
       </div>
       {showForm ? (
-        <form onSubmit={onCreate} className="mt-6 grid gap-3 rounded-2xl border border-white/10 bg-white/5 p-5 md:grid-cols-3">
+        <form onSubmit={onCreate} className="mt-6 grid gap-3 rounded-2xl border border-white/10 bg-white/5 p-5 md:grid-cols-4">
           <input
             required
             type="email"
@@ -89,12 +91,21 @@ export default function TrainerClientsPage() {
             onChange={(e) => setDisplayName(e.target.value)}
             className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm"
           />
+          <input
+            required
+            type="password"
+            minLength={10}
+            placeholder="Temporary password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm"
+          />
           <button
             type="submit"
             disabled={loading}
             className="rounded-xl bg-lime-400 px-4 py-2 text-sm font-medium text-black disabled:opacity-60"
           >
-            {loading ? "Creating…" : "Create (password: Mira123!)"}
+            {loading ? "Creating…" : "Create client"}
           </button>
         </form>
       ) : null}

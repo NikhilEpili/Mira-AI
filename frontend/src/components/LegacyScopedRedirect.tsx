@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { clientPath, homePathForUser, trainerPath } from "@/lib/routes";
 import { refreshSessionFromApi } from "@/lib/session";
-import { getToken } from "@/lib/auth-storage";
 
 type Props = {
   role: "trainer" | "client";
@@ -19,14 +18,13 @@ export function LegacyScopedRedirect({ role, section }: Props) {
     let cancelled = false;
 
     async function redirect() {
-      const token = getToken();
-      if (!token) {
-        router.replace("/auth");
-        return;
-      }
       try {
         const me = await refreshSessionFromApi();
-        if (cancelled || !me) return;
+        if (cancelled) return;
+        if (!me) {
+          router.replace("/auth");
+          return;
+        }
         if (me.role !== role) {
           router.replace(homePathForUser(me.role, me.public_id));
           return;

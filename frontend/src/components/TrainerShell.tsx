@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
+import { logoutSession } from "@/lib/api";
 import { clearSession, getDisplayName } from "@/lib/auth-storage";
 import { MiraLogo } from "@/components/MiraLogo";
 import { trainerPath } from "@/lib/routes";
@@ -26,8 +27,10 @@ export function TrainerShell({ children }: { children: React.ReactNode }) {
       ];
 
   function logout() {
-    clearSession();
-    router.push("/");
+    void logoutSession().finally(() => {
+      clearSession();
+      router.push("/");
+    });
   }
 
   const homeHref = publicId ? trainerPath(publicId) : "/trainer";

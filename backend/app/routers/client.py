@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +12,7 @@ from app.models.user import User
 from app.routers.progress import dashboard_stats
 from app.schemas.client import (
     ClientDashboardResponse,
+    LlmConsentResponse,
     MealSuggestionsResponse,
     ModificationRequestCreate,
     ModificationRequestCreated,
@@ -74,6 +77,18 @@ async def meals(
     if profile is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Complete your profile first")
     return nutrition_plan_for_profile(profile)
+
+
+@router.post("/llm-consent", response_model=LlmConsentResponse)
+async def accept_llm_consent(
+    user: User = Depends(get_client_user),
+    db: AsyncSession = Depends(get_db),
+) -> LlmConsentResponse:
+    if user.llm_data_consent_at is None:
+        user.llm_data_consent_at = datetime.now(UTC)
+        await db.commit()
+        await db.refresh(user)
+    return LlmConsentResponse(llm_data_consent_at=user.llm_data_consent_at)
 
 
 @router.post("/modification-requests", response_model=ModificationRequestCreated, status_code=201)

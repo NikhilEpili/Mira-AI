@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 from app.schemas.progress import DashboardStats
@@ -63,3 +65,7 @@ class NutritionPlanResponse(BaseModel):
 
 class MealSuggestionsResponse(NutritionPlanResponse):
     """Backward-compatible alias for the nutrition API."""
+
+
+class LlmConsentResponse(BaseModel):
+    llm_data_consent_at: datetime
